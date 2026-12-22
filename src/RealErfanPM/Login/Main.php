@@ -320,10 +320,10 @@ final class Main extends PluginBase implements Listener{
 
         try{
             $row = $this->account($uuid);
-            $legacy = false;
+            $oldHash = $this->legacyUsers->get($this->legacyKey($player));
+            $legacy = is_string($oldHash) && $oldHash !== "";
             if($row === null){
-                $oldHash = $this->legacyUsers->get($this->legacyKey($player));
-                if(is_string($oldHash) && $oldHash !== ""){
+                if($legacy){
                     $stmt = $this->db->prepare(
                         "INSERT OR IGNORE INTO accounts(uuid, last_name, password_hash, created_at, updated_at) " .
                         "VALUES(:uuid, :name, :hash, :created, :updated)"
@@ -335,7 +335,6 @@ final class Main extends PluginBase implements Listener{
                     $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
                     $stmt->execute()->finalize();
                     $row = $this->account($uuid);
-                    $legacy = true;
                 }
             }
 
@@ -349,6 +348,7 @@ final class Main extends PluginBase implements Listener{
             if($lockedUntil > $now){
                 $remaining = $lockedUntil - $now;
                 $player->sendMessage("Login locked for {$remaining} seconds. / Vorood baraye {$remaining} sanie ghofl ast.");
+                $this->showLoginForm($player);
                 return;
             }
 
@@ -376,7 +376,7 @@ final class Main extends PluginBase implements Listener{
                 return;
             }
 
-            if($legacy){
+            if($legacy && hash_equals((string) $oldHash, (string) $row["password_hash"])){
                 $this->legacyUsers->remove($this->legacyKey($player));
                 $this->legacyUsers->save();
             }
