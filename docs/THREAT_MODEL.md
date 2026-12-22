@@ -29,7 +29,7 @@ security certification or a substitute for a professional review.
 | Main-thread stalls during password work | Hash and verify in async workers | Worker saturation can still increase login latency. |
 | SQL injection | Prepared statements and bound parameters | Future SQL changes must preserve this rule. |
 | Online password guessing | Persistent per-account failed-attempt lockout | Distributed attacks and account-lockout abuse remain possible. |
-| Unauthenticated gameplay | Event restrictions until auth completes | Every new gameplay-affecting event added by PMMP/plugins must be reviewed. |
+| Unauthenticated gameplay | Command/chat/movement, inventory, item use/pickup/drop/consume, block/entity interaction, buckets, flight, projectile launch, and incoming/outgoing damage are cancelled before auth | Every new gameplay-affecting event added by PMMP/plugins must be reviewed. |
 | Cross-player state leakage | UUID-keyed authentication, pending-task, and language state | Regressions require multi-player tests. |
 | Stale async completion | Per-operation random token and online-player lookup | Shutdown behavior still depends on PocketMine task lifecycle. |
 | Client form cancellation | No authentication until successful server-side verification | A cancelled form leaves the player unauthenticated until timeout. |
