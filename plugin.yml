@@ -1,7 +1,7 @@
 name: RealErfanLogin
-main: RealErfanPM\Login\Main
-version: 4.1.0
+main: RealErfanPM\\Login\\Main
+version: 4.2.0
 api: 5.0.0
 author: RealErfanPM
-description: Secure form-only account authentication for PocketMine-MP API 5.
+description: Form-only PocketMine-MP authentication with async password hashing and per-player language preferences.
 website: https://github.com/thedeverfankhajo-bot/Login-plugin
