@@ -1,4 +1,4 @@
-name: Build PocketMine-MP PHAR
+name: Build and verify RealErfanLogin
 
 "on":
   push:
@@ -9,15 +9,21 @@ name: Build PocketMine-MP PHAR
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: realerfanlogin-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Lint and package plugin
+    name: Validate, test, and package
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up PocketMine-MP PHP 8.2
         shell: bash
@@ -29,43 +35,75 @@ jobs:
             --output /tmp/pmmp-php.tar.gz
           tar -xzf /tmp/pmmp-php.tar.gz -C ./bin
 
-      - name: Locate PocketMine PHP binary
+      - name: Locate PocketMine PHP binary and verify extensions
         shell: bash
         run: |
           set -euo pipefail
           PHP_BINARY_PATH="$(find ./bin -type f -name php -perm -u+x -print -quit)"
-          PHP_BINARY_PATH="$(realpath "$PHP_BINARY_PATH")"
           test -n "$PHP_BINARY_PATH"
+          PHP_BINARY_PATH="$(realpath "$PHP_BINARY_PATH")"
           "$PHP_BINARY_PATH" -v
+          "$PHP_BINARY_PATH" -r 'foreach (["sqlite3", "phar"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing PHP extension: " . $extension . PHP_EOL); exit(1); } }'
           echo "PHP_BINARY_PATH=$PHP_BINARY_PATH" >> "$GITHUB_ENV"
 
-      - name: Lint PHP files
+      - name: Validate release tag against plugin version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version: *//p' plugin.yml)"
+          test "v$VERSION" = "$GITHUB_REF_NAME" || {
+            echo "Tag $GITHUB_REF_NAME does not match plugin.yml version $VERSION" >&2
+            exit 1
+          }
+
+      - name: Lint PHP files
+        shell: bash
+        run: |
+          set -euo pipefail
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/Main.php
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/PasswordTask.php
           "$PHP_BINARY_PATH" -l tools/build-phar.php
           "$PHP_BINARY_PATH" -l tests/integration.php
-          if grep -Eq 'password_(hash|verify)\(' src/RealErfanPM/Login/Main.php; then echo 'Password CPU work must stay in PasswordTask' >&2; exit 1; fi
-
-      - name: Run authentication integration tests
-        run: |
-          "$PHP_BINARY_PATH" tests/integration.php
-
-      - name: Check form-only manifest
-        run: |
-          if grep -Eq '^[[:space:]]*commands:' plugin.yml; then
-            echo "plugin.yml must not register commands" >&2
+          if grep -Eq 'password_(hash|verify)\(' src/RealErfanPM/Login/Main.php; then
+            echo 'Password CPU work must stay in PasswordTask' >&2
             exit 1
           fi
 
-      - name: Build PHAR
-        run: |
-          "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
+      - name: Run deterministic authentication scenarios
+        run: "$PHP_BINARY_PATH" tests/integration.php
 
-      - name: Verify PHAR contents
+      - name: Validate form-only plugin manifest
+        shell: bash
         run: |
-          "$PHP_BINARY_PATH" -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
+          set -euo pipefail
+          if grep -Eq '^[[:space:]]*commands[[:space:]]*:' plugin.yml; then
+            echo "plugin.yml must not register commands" >&2
+            exit 1
+          fi
+          grep -Eq '^author: RealErfanPM$' plugin.yml
+          grep -Eq '^api: 5\\.0\\.0$' plugin.yml
+
+      - name: Build PHAR
+        run: "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
+
+      - name: Verify PHAR contents and metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$PHP_BINARY_PATH" -r '
+            $p = new Phar("build/RealErfanLogin.phar");
+            foreach (["plugin.yml", "LICENSE", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php"] as $f) {
+              if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); }
+            }
+            foreach (["tests/integration.php", ".github/workflows/build.yml", "README.md"] as $f) {
+              if ($p->offsetExists($f)) { fwrite(STDERR, "Unexpected development file " . $f . PHP_EOL); exit(1); }
+            }
+            $metadata = $p->getMetadata();
+            if (($metadata["version"] ?? null) !== "4.2.0") { fwrite(STDERR, "Incorrect PHAR version" . PHP_EOL); exit(1); }
+            echo "PHAR contents and metadata verified" . PHP_EOL;
+          '
+          sha256sum build/RealErfanLogin.phar > build/RealErfanLogin.phar.sha256
 
       - name: Set up Node.js for Bedrock protocol clients
         uses: actions/setup-node@v4
@@ -75,8 +113,8 @@ jobs:
       - name: Validate Bedrock protocol test script
         run: node --check tests/bedrock-e2e.js
 
-      - name: Install Bedrock protocol test client
-        run: npm install --no-save --no-audit --no-fund bedrock-protocol@3.62.0
+      - name: Install pinned Bedrock protocol test client
+        run: npm install --no-save --package-lock=false --no-audit --no-fund bedrock-protocol@3.62.0
 
       - name: Boot PocketMine-MP and run two real Bedrock clients
         shell: bash
@@ -129,25 +167,35 @@ jobs:
             exit 1
           fi
 
-      - name: Upload PHAR artifact
+      - name: Upload verified release files
         uses: actions/upload-artifact@v4
         with:
           name: RealErfanLogin-PHAR
-          path: build/RealErfanLogin.phar
+          path: |
+            build/RealErfanLogin.phar
+            build/RealErfanLogin.phar.sha256
           if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish GitHub Release
-        if: github.ref == 'refs/heads/main'
+  release:
+    name: Publish tagged GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified PHAR files
+        uses: actions/download-artifact@v4
+        with:
+          name: RealErfanLogin-PHAR
+          path: release-assets
+
+      - name: Publish release and checksums
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.1.0
-          target_commitish: main
-          name: RealErfanLogin 4.1.0
-          make_latest: true
-          body: |
-            RealErfanLogin 4.1.0 for PocketMine-MP API 5.
-
-            - Password hashing, verification and rehashing run asynchronously.
-            - Per-player English/Finglish preferences persist in SQLite.
-            - API 5 runtime smoke test is required before publication.
-          files: build/RealErfanLogin.phar
+          name: RealErfanLogin ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release-assets/RealErfanLogin.phar
+            release-assets/RealErfanLogin.phar.sha256
