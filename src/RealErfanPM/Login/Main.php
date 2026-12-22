@@ -148,7 +148,7 @@ final class Main extends PluginBase implements Listener{
             }
             $now = time();
             if(($this->lockedUntil[$key] ?? 0) > $now){
-                $sender->sendMessage("§cبه دلیل تلاش ناموفق زیاد، " . ($this->lockedUntil[$key] - $now) . " ثانیه صبر کنید.");
+                $sender->sendMessage("§cلطفاً " . ($this->lockedUntil[$key] - $now) . " ثانیه صبر کنید.");
                 return true;
             }
 
