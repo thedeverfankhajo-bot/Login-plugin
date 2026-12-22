@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: realerfanlogin-ci-${{ github.ref }}
+  group: realerfanlogin-ci-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -81,8 +81,9 @@ jobs:
             echo "plugin.yml must not register commands" >&2
             exit 1
           fi
-          grep -Eq '^author: RealErfanPM$' plugin.yml
-          grep -Eq '^api: 5\\.0\\.0$' plugin.yml
+          grep -Fqx 'author: RealErfanPM' plugin.yml
+          grep -Fqx 'api: 5.0.0' plugin.yml
+          grep -Fqx 'main: RealErfanPM\Login\Main' plugin.yml
 
       - name: Build PHAR
         run: "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
@@ -100,7 +101,10 @@ jobs:
               if ($p->offsetExists($f)) { fwrite(STDERR, "Unexpected development file " . $f . PHP_EOL); exit(1); }
             }
             $metadata = $p->getMetadata();
-            if (($metadata["version"] ?? null) !== "4.2.0") { fwrite(STDERR, "Incorrect PHAR version" . PHP_EOL); exit(1); }
+            $manifest = file_get_contents("plugin.yml");
+            if (!preg_match("/^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)/m", $manifest, $match) || ($metadata["version"] ?? null) !== $match[1]) {
+              fwrite(STDERR, "PHAR version metadata does not match plugin.yml" . PHP_EOL); exit(1);
+            }
             echo "PHAR contents and metadata verified" . PHP_EOL;
           '
           sha256sum build/RealErfanLogin.phar > build/RealErfanLogin.phar.sha256
@@ -194,7 +198,7 @@ jobs:
       - name: Publish release and checksums
         uses: softprops/action-gh-release@v2
         with:
-          name: RealErfanLogin ${{ github.ref_name }}
+          name: RealErfanLogin \${{ github.ref_name }}
           generate_release_notes: true
           files: |
             release-assets/RealErfanLogin.phar
