@@ -92,7 +92,7 @@ jobs:
           server-ip=127.0.0.1
           max-players=10
           view-distance=2
-          online-mode=off
+          xbox-auth=off
           enable-query=off
           white-list=off
           PROPERTIES
