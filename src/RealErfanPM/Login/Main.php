@@ -516,7 +516,7 @@ final class Main extends PluginBase implements Listener{
         unset($this->authenticated[$id], $this->joinedAt[$id], $this->pendingTasks[$id], $this->playerLanguages[$id]);
     }
 
-    public function onCommand(CommandEvent $event) : void{
+    public function onCommandEvent(CommandEvent $event) : void{
         $sender = $event->getSender();
         if($sender instanceof Player && !$this->isAuthenticated($sender)){
             $event->cancel();
