@@ -67,7 +67,15 @@ jobs:
         run: |
           "$PHP_BINARY_PATH" -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
 
-      - name: Boot PocketMine-MP API 5 and load plugin
+      - name: Set up Node.js for Bedrock protocol clients
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Bedrock protocol test client
+        run: npm install --no-save --no-audit --no-fund bedrock-protocol@3.62.0
+
+      - name: Boot PocketMine-MP and run two real Bedrock clients
         shell: bash
         run: |
           set -euo pipefail
@@ -75,14 +83,48 @@ jobs:
           cp build/RealErfanLogin.phar smoke/plugins/RealErfanLogin.phar
           cd smoke
           curl --fail --silent --show-error --location https://github.com/pmmp/PocketMine-MP/releases/latest/download/PocketMine-MP.phar --output PocketMine-MP.phar
-          set +e
-          timeout -k 5s 60s "$PHP_BINARY_PATH" PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
-          result=$?
-          set -e
-          cat server.log
-          if [[ $result -ne 0 && $result -ne 124 ]]; then exit "$result"; fi
-          grep -F 'RealErfanLogin enabled: form-only authentication.' server.log
-          if grep -E 'CRITICAL|ParseError|ClassNotFoundException|ReflectionException' server.log; then exit 1; fi
+          cat > server.properties <<'PROPERTIES'
+          server-name=RealErfanLogin-E2E
+          server-port=19132
+          server-ip=127.0.0.1
+          max-players=10
+          view-distance=2
+          online-mode=off
+          enable-query=off
+          white-list=off
+          PROPERTIES
+          "$PHP_BINARY_PATH" PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+            cat server.log
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 90); do
+            if grep -Fq 'RealErfanLogin enabled: form-only authentication.' server.log; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo 'PocketMine-MP exited before enabling the plugin.' >&2
+              cat server.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [[ "$ready" -ne 1 ]]; then
+            echo 'Timed out waiting for PocketMine-MP and RealErfanLogin startup.' >&2
+            exit 1
+          fi
+          cd ..
+          BEDROCK_TEST_HOST=127.0.0.1 BEDROCK_TEST_PORT=19132 node tests/bedrock-e2e.js
+          cd smoke
+          if grep -E 'CRITICAL|ParseError|ClassNotFoundException|ReflectionException' server.log; then
+            echo 'PocketMine reported a critical startup/runtime error.' >&2
+            exit 1
+          fi
 
       - name: Upload PHAR artifact
         uses: actions/upload-artifact@v4
