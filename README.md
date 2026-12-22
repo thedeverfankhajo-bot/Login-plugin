@@ -1,55 +1,88 @@
-# RealErfanLogin 3.0.0
+# RealErfanLogin 4.0.0
 
-Form-based account authentication for PocketMine-MP API 5.
+Secure, form-only account authentication for PocketMine-MP API 5.
 
-## Features
+**Author:** RealErfanPM  
+**Repository:** https://github.com/thedeverfankhajo-bot/Login-plugin
 
-- Native Bedrock Custom Forms for registration, login and password changes.
-- Passwords are not placed in command arguments or chat messages.
-- UUID-based account identity instead of player-name identity.
-- SQLite storage with prepared statements, WAL mode and persistent lockout counters.
-- Argon2id password hashing when supported, otherwise PHP's secure default.
-- Automatic password-hash upgrades after successful authentication.
-- Configurable failed-login limit, persistent lockout duration and authentication timeout.
-- Blocks chat, commands, movement, interaction, block changes, item dropping/consumption and damage before authentication.
-- Legacy users.yml migration after successful login.
+## Main features
+
+- Registration and login open automatically when a player joins.
+- No plugin commands are registered. All account actions use Bedrock forms.
+- English + Finglish interface text (Latin alphabet only).
+- Password confirmation during registration.
+- Password change and logout in the in-game account menu.
+- UUID-based account identity.
+- SQLite database with prepared statements, WAL mode and persistent failed-login counters.
+- Argon2id password hashing when supported by PHP; otherwise PHP's `PASSWORD_DEFAULT`.
+- Automatic password-hash upgrades after successful login.
+- Configurable failed-login limit, lock duration and authentication timeout.
+- Unauthenticated players cannot chat, run commands, move, interact, break/place blocks, drop or consume items, or take damage.
+- Legacy `users.yml` password hashes are migrated after a successful login.
 - No external FormAPI dependency.
 
-## Commands
+## Form-only operation
 
-- /register — open registration form.
-- /login — open login form.
-- /changepassword — open password-change form (authenticated players only).
-- /logout — end the current session.
+There are no `/login`, `/register`, `/logout`, or password-management commands. The plugin does not declare any commands in `plugin.yml`.
 
-Password arguments are intentionally rejected.
+1. New players receive the registration form on join.
+2. Existing players receive the login form on join.
+3. After successful authentication, the account menu provides password change and logout.
+4. Logging out immediately returns the player to the login form.
 
-## Database
+## Requirements
 
-Account data is stored in plugin_data/RealErfanLogin/accounts.sqlite3. Back up this file before upgrades and server moves.
-
-Existing users.yml accounts are migrated when the matching player successfully logs in. Keep a backup of users.yml until all existing players have logged in once.
+- PocketMine-MP API 5.
+- PHP runtime with the SQLite3 extension.
+- PHP password hashing support.
 
 ## Configuration
 
+The plugin copies `resources/config.yml` into its data folder on first start.
+
+```yaml
 max-login-attempts: 5
 login-lock-seconds: 300
 authentication-timeout-seconds: 120
+```
+
+Values are bounded internally to prevent unsafe or unreasonable settings.
+
+## Database and migration
+
+Account records are stored in:
+
+`plugin_data/RealErfanLogin/accounts.sqlite3`
+
+Back up this database before upgrades or server moves. SQLite is local to one server instance; it does not synchronize accounts across multiple servers.
+
+If a previous installation has `users.yml`, the matching legacy password hash is copied to SQLite when the player successfully logs in. Keep a backup of `users.yml` until all legacy accounts have migrated.
+
+## Password and security notes
+
+- Passwords are never passed as command arguments because the plugin has no commands.
+- Passwords are stored as password hashes, never as plaintext.
+- SQL statements use bound parameters.
+- Login failures are rate-limited and lockout state survives restarts.
+- Unauthenticated players are restricted until they complete authentication.
+- Use strong, unique passwords and restrict filesystem access to the plugin data directory.
+
+**Bedrock form limitation:** the Bedrock CustomForm protocol does not provide a true password-masked input field. The password is not sent through chat or command arguments, but it may be visible in the form field on the player's device while being entered.
+
+**Identity note:** UUID authentication depends on the server's identity configuration. For online-mode servers, keep the server authentication configuration secure. Offline-mode servers cannot independently prove ownership of a Minecraft account; use a trusted network and protect access to the server.
+
+This project is syntax/package checked by GitHub Actions. Always integration-test on the exact PocketMine-MP build before production use. It has not undergone an independent security audit.
 
 ## Build
 
-Requires PHP CLI with the Phar extension:
+Requires PHP CLI with the Phar and SQLite3 extensions:
 
+```bash
 php -d phar.readonly=0 tools/build-phar.php
+```
 
-The output is build/RealErfanLogin.phar. GitHub Actions builds and verifies the archive on pushes and manual dispatches. A version tag (for example v3.0.0) attaches the PHAR to a GitHub Release.
+The output is `build/RealErfanLogin.phar`. GitHub Actions lints PHP, checks required extensions, builds and verifies the PHAR on pushes to `main` and manual dispatches. Version tags attach the PHAR to a GitHub Release.
 
-## Security notes
+## Language
 
-Bedrock CustomForm input fields are not password-masked by the Bedrock form protocol. They keep secrets out of command/chat arguments and normal command logs, but the value is briefly visible in the form field on the player's device.
-
-SQLite is local to one server instance and does not synchronize accounts across a network. Multi-server installations need a separately secured shared database architecture. Restrict filesystem access to the plugin data folder and maintain secure backups.
-
-The source is syntax/package checked by CI, but must be integration-tested on the exact PocketMine-MP build before production deployment. This release has not undergone an independent security audit.
-
-Author: RealErfanPM
+All player-facing messages and form labels are written in English and Finglish. No Persian-script text is used.
