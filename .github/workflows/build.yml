@@ -71,7 +71,7 @@ jobs:
           cd smoke
           curl --fail --silent --show-error --location https://github.com/pmmp/PocketMine-MP/releases/latest/download/PocketMine-MP.phar --output PocketMine-MP.phar
           set +e
-          timeout 60s "$PHP_BINARY_PATH" PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
+          timeout -k 5s 60s "$PHP_BINARY_PATH" PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
           result=$?
           set -e
           cat server.log
