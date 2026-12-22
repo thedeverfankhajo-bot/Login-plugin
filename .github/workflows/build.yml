@@ -51,7 +51,8 @@ jobs:
           fi
 
       - name: Build PHAR
-        run: "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
+        run: |
+          "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
 
       - name: Verify PHAR contents
         run: |
