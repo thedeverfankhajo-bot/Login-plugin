@@ -1,43 +1,55 @@
-# RealErfanLogin
+# RealErfanLogin 3.0.0
 
-Secure registration and login plugin for **PocketMine-MP API 5**.
+Form-based account authentication for PocketMine-MP API 5.
 
 ## Features
-- Password hashing using Argon2id when supported, otherwise PHP's secure default.
-- Password verification with automatic hash upgrades after successful login.
-- Registration, login, logout and password-change commands.
-- Configurable failed-login limit, temporary lockout and authentication timeout.
-- Blocks chat, movement, commands, interaction, block changes, item dropping/consumption and damage until authenticated.
-- YAML account storage in the plugin data folder.
-- GitHub Actions workflow builds and validates a PHAR on every push to `main`; tagged releases attach the PHAR.
+
+- Native Bedrock Custom Forms for registration, login and password changes.
+- Passwords are not placed in command arguments or chat messages.
+- UUID-based account identity instead of player-name identity.
+- SQLite storage with prepared statements, WAL mode and persistent lockout counters.
+- Argon2id password hashing when supported, otherwise PHP's secure default.
+- Automatic password-hash upgrades after successful authentication.
+- Configurable failed-login limit, persistent lockout duration and authentication timeout.
+- Blocks chat, commands, movement, interaction, block changes, item dropping/consumption and damage before authentication.
+- Legacy users.yml migration after successful login.
+- No external FormAPI dependency.
 
 ## Commands
-- `/register <password> <confirm-password>` (minimum 8 bytes)
-- `/login <password>`
-- `/changepassword <old-password> <new-password>`
-- `/logout`
 
-Aliases: `/reg`, `/l`, `/changepass`.
+- /register — open registration form.
+- /login — open login form.
+- /changepassword — open password-change form (authenticated players only).
+- /logout — end the current session.
+
+Password arguments are intentionally rejected.
+
+## Database
+
+Account data is stored in plugin_data/RealErfanLogin/accounts.sqlite3. Back up this file before upgrades and server moves.
+
+Existing users.yml accounts are migrated when the matching player successfully logs in. Keep a backup of users.yml until all existing players have logged in once.
 
 ## Configuration
-Edit `plugin_data/RealErfanLogin/config.yml`:
 
-```yaml
 max-login-attempts: 5
-login-lock-seconds: 60
+login-lock-seconds: 300
 authentication-timeout-seconds: 120
-```
 
 ## Build
+
 Requires PHP CLI with the Phar extension:
 
-```bash
 php -d phar.readonly=0 tools/build-phar.php
-```
 
-The output is `build/RealErfanLogin.phar`. GitHub Actions also publishes it as a workflow artifact. Create and push a tag such as `v2.0.0` to attach it to a GitHub Release.
+The output is build/RealErfanLogin.phar. GitHub Actions builds and verifies the archive on pushes and manual dispatches. A version tag (for example v3.0.0) attaches the PHAR to a GitHub Release.
 
-## Security note
-Passwords are supplied as command arguments, which may be visible to server-side command logging or other plugins. For a public production server, use a login flow that reads passwords through a dedicated UI/form and review server logging and plugin compatibility. This plugin does not provide email/phone recovery, cross-server synchronization, or protection against compromised server files.
+## Security notes
 
-Author: **RealErfanPM**
+Bedrock CustomForm input fields are not password-masked by the Bedrock form protocol. They keep secrets out of command/chat arguments and normal command logs, but the value is briefly visible in the form field on the player's device.
+
+SQLite is local to one server instance and does not synchronize accounts across a network. Multi-server installations need a separately secured shared database architecture. Restrict filesystem access to the plugin data folder and maintain secure backups.
+
+The source is syntax/package checked by CI, but must be integration-tested on the exact PocketMine-MP build before production deployment. This release has not undergone an independent security audit.
+
+Author: RealErfanPM
