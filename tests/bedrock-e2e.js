@@ -51,10 +51,14 @@ function createPlayer(username) {
     port: PORT,
     username,
     offline: true,
-    connectTimeout: 15000,
+    raknetBackend: 'jsp-raknet',
+    connectTimeout: 25000,
     conLog: null
   });
   const forms = [];
+  client.on('status', status => console.log(username + ' status: ' + JSON.stringify(status)));
+  client.on('kick', reason => console.log(username + ' kicked: ' + JSON.stringify(reason)));
+  client.on('close', reason => console.log(username + ' closed: ' + JSON.stringify(reason)));
   const waiters = [];
   client.on('modal_form_request', packet => {
     let json;
