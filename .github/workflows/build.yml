@@ -2,39 +2,45 @@ name: Build PocketMine-MP PHAR
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
+    name: Lint, package and verify
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
-      - name: Set up PHP
+      - name: Install PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
           extensions: phar
           coverage: none
-      - name: Lint PHP
-        run: find src tools -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Build PHAR
+      - name: Lint PHP sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          find src tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Build PHAR archive
         run: php -d phar.readonly=0 tools/build-phar.php
-      - name: Verify PHAR
-        run: php -r '$p=new Phar("build/RealErfanLogin.phar"); if(!$p->offsetExists("plugin.yml") || !$p->offsetExists("src/RealErfanPM/Login/Main.php")) exit(1); echo "PHAR structure OK
-";'
-      - name: Upload artifact
+      - name: Verify PHAR archive
+        run: |
+          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR structure OK" . PHP_EOL;'
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: RealErfanLogin-PHAR
           path: build/RealErfanLogin.phar
           if-no-files-found: error
-      - name: Publish release asset
+      - name: Attach PHAR to tagged release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
