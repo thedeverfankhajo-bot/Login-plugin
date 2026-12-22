@@ -1,26 +1,26 @@
 <?php
 declare(strict_types=1);
 
-namespace RealErfanPM\\Login;
+namespace RealErfanPM\Login;
 
 use Closure;
-use pocketmine\\event\\Listener;
-use pocketmine\\event\\block\\BlockBreakEvent;
-use pocketmine\\event\\block\\BlockPlaceEvent;
-use pocketmine\\event\\entity\\EntityDamageEvent;
-use pocketmine\\event\\player\\PlayerChatEvent;
-use pocketmine\\event\\player\\PlayerCommandPreprocessEvent;
-use pocketmine\\event\\player\\PlayerDropItemEvent;
-use pocketmine\\event\\player\\PlayerInteractEvent;
-use pocketmine\\event\\player\\PlayerJoinEvent;
-use pocketmine\\event\\player\\PlayerMoveEvent;
-use pocketmine\\event\\player\\PlayerQuitEvent;
-use pocketmine\\event\\player\\PlayerItemConsumeEvent;
-use pocketmine\\form\\Form;
-use pocketmine\\player\\Player;
-use pocketmine\\plugin\\PluginBase;
-use pocketmine\\scheduler\\ClosureTask;
-use pocketmine\\utils\\Config;
+use pocketmine\event\Listener;
+use pocketmine\event\block\BlockBreakEvent;
+use pocketmine\event\block\BlockPlaceEvent;
+use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\event\player\PlayerChatEvent;
+use pocketmine\event\player\PlayerCommandPreprocessEvent;
+use pocketmine\event\player\PlayerDropItemEvent;
+use pocketmine\event\player\PlayerInteractEvent;
+use pocketmine\event\player\PlayerJoinEvent;
+use pocketmine\event\player\PlayerMoveEvent;
+use pocketmine\event\player\PlayerQuitEvent;
+use pocketmine\event\player\PlayerItemConsumeEvent;
+use pocketmine\form\Form;
+use pocketmine\player\Player;
+use pocketmine\plugin\PluginBase;
+use pocketmine\scheduler\ClosureTask;
+use pocketmine\utils\Config;
 use SQLite3;
 use Throwable;
 
@@ -99,11 +99,11 @@ final class Main extends PluginBase implements Listener{
         $this->authTimeout = max(30, min(900, (int) $cfg->get("authentication-timeout-seconds", 120)));
 
         if(!class_exists(SQLite3::class)){
-            throw new \\RuntimeException("The PHP SQLite3 extension is required.");
+            throw new \RuntimeException("The PHP SQLite3 extension is required.");
         }
 
         $this->db = new SQLite3($this->getDataFolder() . "accounts.sqlite3");
-        $this->db->enableExceptions(true);
+        if(method_exists($this->db, "enableExceptions")){\n            $this->db->enableExceptions(true);\n        }
         $this->db->busyTimeout(5000);
         $this->db->exec("PRAGMA journal_mode=WAL");
         $this->db->exec("PRAGMA foreign_keys=ON");
@@ -161,7 +161,7 @@ final class Main extends PluginBase implements Listener{
     private function hashPassword(string $password) : string{
         $hash = password_hash($password, $this->passwordAlgorithm());
         if(!is_string($hash)){
-            throw new \\RuntimeException("Password hashing failed.");
+            throw new \RuntimeException("Password hashing failed.");
         }
         return $hash;
     }
