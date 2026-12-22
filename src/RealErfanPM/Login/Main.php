@@ -572,6 +572,54 @@ final class Main extends PluginBase implements Listener{
         if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
     }
 
+    public function onItemUse(PlayerItemUseEvent $event) : void{
+        if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
+    }
+
+    public function onBucket(PlayerBucketEvent $event) : void{
+        if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
+    }
+
+    public function onEntityInteract(PlayerEntityInteractEvent $event) : void{
+        if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
+    }
+
+    public function onBlockPick(PlayerBlockPickEvent $event) : void{
+        if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
+    }
+
+    public function onToggleFlight(PlayerToggleFlightEvent $event) : void{
+        if(!$this->isAuthenticated($event->getPlayer())) $event->cancel();
+    }
+
+    public function onItemPickup(EntityItemPickupEvent $event) : void{
+        $collector = $event->getEntity();
+        if($collector instanceof Player && !$this->isAuthenticated($collector)){
+            $event->cancel();
+        }
+    }
+
+    public function onProjectileLaunch(ProjectileLaunchEvent $event) : void{
+        $owner = $event->getEntity()->getOwningEntity();
+        if($owner instanceof Player && !$this->isAuthenticated($owner)){
+            $event->cancel();
+        }
+    }
+
+    public function onDamageByEntity(EntityDamageByEntityEvent $event) : void{
+        $damager = $event->getDamager();
+        if($damager instanceof Player && !$this->isAuthenticated($damager)){
+            $event->cancel();
+            return;
+        }
+        if($damager instanceof Projectile){
+            $owner = $damager->getOwningEntity();
+            if($owner instanceof Player && !$this->isAuthenticated($owner)){
+                $event->cancel();
+            }
+        }
+    }
+
     public function onDamage(EntityDamageEvent $event) : void{
         $entity = $event->getEntity();
         if($entity instanceof Player && !$this->isAuthenticated($entity)){
