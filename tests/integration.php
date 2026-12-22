@@ -347,7 +347,9 @@ namespace {
     $plugin->onJoin(new PlayerJoinEvent($charlie));
     callPrivate($plugin, "showLanguageForm", [$charlie]);
     $charlie->latestForm()->handleResponse($charlie, 1);
-    check(!isset(getPrivate($plugin, "playerLanguages")[$charlie->getUniqueId()->toString()]), "unauthenticated player cannot alter language preference");
+    $charlieLanguage = getPrivate($plugin, "playerLanguages")[$charlie->getUniqueId()->toString()] ?? null;
+    $charlieAccountCount = (int) $db->querySingle("SELECT COUNT(*) FROM accounts WHERE uuid = '" . $charlie->getUniqueId()->toString() . "'");
+    check($charlieLanguage === "english" && $charlieAccountCount === 0, "unauthenticated player cannot alter language preference or account data");
     $command = new CommandEvent($charlie);
     $plugin->onCommandEvent($command);
     check($command->isCancelled(), "unauthenticated player commands are cancelled");
