@@ -12,13 +12,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: realerfanlogin-ci-${{ github.ref }}
+  group: realerfanlogin-ci-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Validate, test, and package
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
