@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a reproducible RealErfanLogin problem
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Do not attach databases, passwords, password hashes, UUID lists, tokens, or unredacted server logs."
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      placeholder: "4.2.0"
+    validations:
+      required: true
+  - type: input
+    id: pmmp-version
+    attributes:
+      label: PocketMine-MP version
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Form language
+      options:
+        - English
+        - Finglish
+        - Both / not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include exact steps and expected versus actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Remove names, UUIDs, IP addresses, credentials, and other personal data.
+    validations:
+      required: false
