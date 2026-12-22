@@ -10,7 +10,7 @@ use pocketmine\event\block\BlockPlaceEvent;
 use pocketmine\event\entity\EntityDamageEvent;
 use pocketmine\event\inventory\InventoryTransactionEvent;
 use pocketmine\event\player\PlayerChatEvent;
-use pocketmine\event\player\PlayerCommandPreprocessEvent;
+use pocketmine\event\server\CommandEvent;
 use pocketmine\event\player\PlayerDropItemEvent;
 use pocketmine\event\player\PlayerInteractEvent;
 use pocketmine\event\player\PlayerJoinEvent;
@@ -516,10 +516,11 @@ final class Main extends PluginBase implements Listener{
         unset($this->authenticated[$id], $this->joinedAt[$id], $this->pendingTasks[$id], $this->playerLanguages[$id]);
     }
 
-    public function onCommandPreprocess(PlayerCommandPreprocessEvent $event) : void{
-        if(!$this->isAuthenticated($event->getPlayer())){
+    public function onCommand(CommandEvent $event) : void{
+        $sender = $event->getSender();
+        if($sender instanceof Player && !$this->isAuthenticated($sender)){
             $event->cancel();
-            $event->getPlayer()->sendMessage($this->text($event->getPlayer(), "Please authenticate using the form.", "Az form baraye vorood estefade konid."));
+            $sender->sendMessage($this->text($sender, "Please authenticate using the form.", "Az form baraye vorood estefade konid."));
         }
     }
 
