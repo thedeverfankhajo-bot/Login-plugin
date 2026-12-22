@@ -6,7 +6,7 @@ Notable user-facing changes are recorded here. Version numbers follow
 ## [4.2.0] - 2026-12-22
 
 ### Repository and release engineering
-- Added a clear proprietary license notice and commercial-use boundary.
+- Added a clear proprietary license notice, commercial-use boundary, and commercialization readiness plan.
 - Expanded pre-auth restrictions to cover entity attacks, projectile launch/damage, item use/pickup, buckets, entity interactions, creative block picking, and flight toggles.
 - Added security disclosure, contribution, support, privacy, and release documentation.
 - Added issue templates, pull request guidance, editor settings, and dependency
