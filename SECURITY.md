@@ -34,7 +34,7 @@ guaranteed response or remediation SLA is offered for this community project.
   runtime's `PASSWORD_DEFAULT` algorithm is used.
 - Account queries use SQLite prepared statements.
 - Login failures are rate-limited with persistent account lockout state.
-- Unauthenticated gameplay actions are restricted until authentication.
+- Unauthenticated gameplay actions are restricted until authentication, including item pickup/use, buckets, entity interactions, creative block picking, flight toggles, projectile launch, and outgoing as well as incoming damage.
 - Bedrock CustomForm does not provide a true masked password input. A password
   may be visible on the player's device while typing.
 - Offline-mode server identity cannot prove ownership of a Minecraft account.
