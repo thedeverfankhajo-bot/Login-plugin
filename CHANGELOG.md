@@ -7,6 +7,7 @@ Notable user-facing changes are recorded here. Version numbers follow
 
 ### Repository and release engineering
 - Added a clear proprietary license notice and commercial-use boundary.
+- Expanded pre-auth restrictions to cover entity attacks, projectile launch/damage, item use/pickup, buckets, entity interactions, creative block picking, and flight toggles.
 - Added security disclosure, contribution, support, privacy, and release documentation.
 - Added issue templates, pull request guidance, editor settings, and dependency
   update automation.
