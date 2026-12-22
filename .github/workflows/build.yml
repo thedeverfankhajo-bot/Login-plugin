@@ -19,18 +19,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up PHP 8.2
-        uses: shivammathur/setup-php@v2
+      - name: Set up PocketMine-MP PHP 8.2
+        uses: pmmp/setup-php-action@3.2.0
         with:
-          php-version: "8.2"
-          extensions: phar, sqlite3
-          coverage: none
+          php-version: "8.2.37"
+          install-path: "./bin"
+          pm-version-major: 5
+
+      - name: Locate PocketMine PHP binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          PHP_BINARY_PATH="$(find ./bin -type f -name php -perm -u+x -print -quit)"
+          test -n "$PHP_BINARY_PATH"
+          "$PHP_BINARY_PATH" -v
+          echo "PHP_BINARY_PATH=$PHP_BINARY_PATH" >> "$GITHUB_ENV"
 
       - name: Lint PHP files
         run: |
           set -e
-          php -l src/RealErfanPM/Login/Main.php
-          php -l tools/build-phar.php
+          "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/Main.php
+          "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/PasswordTask.php
+          "$PHP_BINARY_PATH" -l tools/build-phar.php
+          if grep -Eq 'password_(hash|verify)\(' src/RealErfanPM/Login/Main.php; then echo 'Password CPU work must stay in PasswordTask' >&2; exit 1; fi
 
       - name: Check form-only manifest
         run: |
@@ -40,11 +51,11 @@ jobs:
           fi
 
       - name: Build PHAR
-        run: php -d phar.readonly=0 tools/build-phar.php
+        run: "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
 
       - name: Verify PHAR contents
         run: |
-          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
+          "$PHP_BINARY_PATH" -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
 
       - name: Boot PocketMine-MP API 5 and load plugin
         shell: bash
@@ -55,7 +66,7 @@ jobs:
           cd smoke
           curl --fail --silent --show-error --location https://github.com/pmmp/PocketMine-MP/releases/latest/download/PocketMine-MP.phar --output PocketMine-MP.phar
           set +e
-          timeout 60s php PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
+          timeout 60s "$PHP_BINARY_PATH" PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
           result=$?
           set -e
           cat server.log

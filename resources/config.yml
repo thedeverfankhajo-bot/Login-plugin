@@ -3,3 +3,4 @@
 max-login-attempts: 5
 login-lock-seconds: 300
 authentication-timeout-seconds: 120
+default-language: english

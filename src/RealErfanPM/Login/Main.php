@@ -25,6 +25,8 @@ use pocketmine\utils\Config;
 use SQLite3;
 use Throwable;
 
+require_once __DIR__ . "/PasswordTask.php";
+
 final class AuthForm implements Form{
     private Closure $callback;
 
@@ -58,23 +60,42 @@ final class AuthForm implements Form{
 final class MenuForm implements Form{
     private Closure $callback;
 
-    public function __construct(callable $callback){
+    public function __construct(private string $language, callable $callback){
         $this->callback = Closure::fromCallable($callback);
     }
 
     public function jsonSerialize() : array{
         return [
             "type" => "form",
-            "title" => "Account Menu",
-            "content" => "You are signed in. / Shoma vared hesab hastid.",
+            "title" => $this->language === "finglish" ? "Menu Hesab" : "Account Menu",
+            "content" => $this->language === "finglish" ? "Shoma vared hesab hastid." : "You are signed in.",
             "buttons" => [
-                ["text" => "Change Password / Taghire Ramz"],
-                ["text" => "Log Out / Khorooj"],
-                ["text" => "Close / Bastan"]
+                ["text" => $this->language === "finglish" ? "Taghire Ramz" : "Change Password"],
+                ["text" => $this->language === "finglish" ? "Khorooj" : "Log Out"],
+                ["text" => $this->language === "finglish" ? "Zaban" : "Language"],
+                ["text" => $this->language === "finglish" ? "Bastan" : "Close"]
             ]
         ];
     }
 
+    public function handleResponse(Player $player, $data) : void{
+        ($this->callback)($player, $data);
+    }
+}
+
+final class LanguageForm implements Form{
+    private Closure $callback;
+    public function __construct(private string $current, callable $callback){
+        $this->callback = Closure::fromCallable($callback);
+    }
+    public function jsonSerialize() : array{
+        return [
+            "type" => "form",
+            "title" => "Language / Zaban",
+            "content" => "Choose your language. / Zaban ra entekhab konid. Current: " . $this->current,
+            "buttons" => [["text" => "English"], ["text" => "Finglish"]]
+        ];
+    }
     public function handleResponse(Player $player, $data) : void{
         ($this->callback)($player, $data);
     }
@@ -90,6 +111,11 @@ final class Main extends PluginBase implements Listener{
     private int $maxAttempts = 5;
     private int $lockSeconds = 300;
     private int $authTimeout = 120;
+    /** @var array<string, string> */
+    private array $pendingTasks = [];
+    /** @var array<string, string> */
+    private array $playerLanguages = [];
+    private string $defaultLanguage = "english";
 
     protected function onEnable() : void{
         @mkdir($this->getDataFolder(), 0770, true);
@@ -98,6 +124,8 @@ final class Main extends PluginBase implements Listener{
         $this->maxAttempts = max(3, min(20, (int) $cfg->get("max-login-attempts", 5)));
         $this->lockSeconds = max(10, min(86400, (int) $cfg->get("login-lock-seconds", 300)));
         $this->authTimeout = max(30, min(900, (int) $cfg->get("authentication-timeout-seconds", 120)));
+        $configuredLanguage = strtolower((string) $cfg->get("default-language", "english"));
+        $this->defaultLanguage = in_array($configuredLanguage, ["english", "finglish"], true) ? $configuredLanguage : "english";
 
         if(!class_exists(SQLite3::class)){
             throw new \RuntimeException("The PHP SQLite3 extension is required.");
@@ -120,6 +148,15 @@ final class Main extends PluginBase implements Listener{
             "created_at INTEGER NOT NULL," .
             "updated_at INTEGER NOT NULL)"
         );
+        $columns = $this->db->query("PRAGMA table_info(accounts)");
+        $hasLanguage = false;
+        while(($column = $columns->fetchArray(SQLITE3_ASSOC)) !== false){
+            if(($column["name"] ?? "") === "language") $hasLanguage = true;
+        }
+        $columns->finalize();
+        if(!$hasLanguage){
+            $this->db->exec("ALTER TABLE accounts ADD COLUMN language TEXT NOT NULL DEFAULT 'english'");
+        }
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_accounts_name ON accounts(last_name COLLATE NOCASE)");
         $this->legacyUsers = new Config($this->getDataFolder() . "users.yml", Config::YAML, []);
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
@@ -143,6 +180,8 @@ final class Main extends PluginBase implements Listener{
         }
         $this->authenticated = [];
         $this->joinedAt = [];
+        $this->pendingTasks = [];
+        $this->playerLanguages = [];
     }
 
     private function key(Player $player) : string{
@@ -182,33 +221,137 @@ final class Main extends PluginBase implements Listener{
         return is_array($row) ? $row : null;
     }
 
-    private function insertAccount(Player $player, string $password) : void{
+    private function insertAccount(Player $player, string $hash) : void{
         $now = time();
         $stmt = $this->db->prepare(
-            "INSERT INTO accounts(uuid, last_name, password_hash, created_at, updated_at) " .
-            "VALUES(:uuid, :name, :hash, :created, :updated)"
+            "INSERT INTO accounts(uuid, last_name, password_hash, failed_attempts, locked_until, created_at, updated_at, language) " .
+            "VALUES(:uuid, :name, :hash, 0, 0, :created, :updated, :language)"
         );
         $stmt->bindValue(":uuid", $this->key($player), SQLITE3_TEXT);
         $stmt->bindValue(":name", $player->getName(), SQLITE3_TEXT);
-        $stmt->bindValue(":hash", $this->hashPassword($password), SQLITE3_TEXT);
+        $stmt->bindValue(":hash", $hash, SQLITE3_TEXT);
         $stmt->bindValue(":created", $now, SQLITE3_INTEGER);
         $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
+        $stmt->bindValue(":language", $this->defaultLanguage, SQLITE3_TEXT);
         $stmt->execute()->finalize();
+        $this->playerLanguages[$this->key($player)] = $this->defaultLanguage;
     }
 
-    private function updatePassword(Player $player, string $password) : void{
+    private function updatePasswordHash(Player $player, string $hash) : void{
         $stmt = $this->db->prepare("UPDATE accounts SET password_hash = :hash, updated_at = :time WHERE uuid = :uuid");
-        $stmt->bindValue(":hash", $this->hashPassword($password), SQLITE3_TEXT);
+        $stmt->bindValue(":hash", $hash, SQLITE3_TEXT);
         $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
         $stmt->bindValue(":uuid", $this->key($player), SQLITE3_TEXT);
         $stmt->execute()->finalize();
     }
 
+    private function language(Player $player) : string{
+        return $this->playerLanguages[$this->key($player)] ?? $this->defaultLanguage;
+    }
+
+    private function text(Player $player, string $english, string $finglish) : string{
+        return $this->language($player) === "finglish" ? $finglish : $english;
+    }
+
+    private function startPasswordTask(Player $player, string $operation, string $password, string $storedHash = "", string $newPassword = "") : void{
+        $uuid = $this->key($player);
+        if(isset($this->pendingTasks[$uuid])){
+            $player->sendMessage($this->text($player, "Please wait for the previous security operation.", "Lotfan sabr konid ta amal-e ghabli tamam shavad."));
+            return;
+        }
+        $token = bin2hex(random_bytes(16));
+        $this->pendingTasks[$uuid] = $token;
+        $this->getServer()->getAsyncPool()->submitTask(new PasswordTask($this, $player->getUniqueId()->getBytes(), $token, $operation, $password, $storedHash, $newPassword));
+    }
+
+    /** Called by PasswordTask on the main server thread. */
+    public function handlePasswordTaskCompletion(string $rawUuid, string $token, string $operation, mixed $result) : void{
+        $player = $this->getServer()->getPlayerByRawUUID($rawUuid);
+        if($player === null) return;
+        $uuid = $this->key($player);
+        if(!isset($this->pendingTasks[$uuid]) || !hash_equals($this->pendingTasks[$uuid], $token)) return;
+        unset($this->pendingTasks[$uuid]);
+        if(!is_array($result) || !empty($result["error"])){
+            $this->getLogger()->error("Password worker failed for operation " . $operation . ".");
+            $player->sendMessage($this->text($player, "Security operation failed. Please try again.", "Amaliyat-e amniati anjam nashod. Dobare emtehan konid."));
+            return;
+        }
+
+        try{
+            if($operation === "register"){
+                if(!isset($result["hash"]) || !is_string($result["hash"]) || $this->account($uuid) !== null){
+                    $player->sendMessage($this->text($player, "Account could not be created. Please try again.", "Hesab sakhte nashod. Dobare emtehan konid."));
+                    return;
+                }
+                $this->insertAccount($player, $result["hash"]);
+                $this->markAuthenticated($player);
+                $player->sendMessage($this->text($player, "Account created successfully.", "Hesab ba movafaghiat sakhte shod."));
+                $this->showMenu($player);
+                return;
+            }
+
+            if($operation === "login"){
+                $row = $this->account($uuid);
+                if($row === null) return;
+                if(empty($result["verified"])){
+                    $attempts = (int) $row["failed_attempts"] + 1;
+                    $newLock = $attempts >= $this->maxAttempts ? time() + $this->lockSeconds : 0;
+                    if($newLock > 0) $attempts = 0;
+                    $stmt = $this->db->prepare("UPDATE accounts SET failed_attempts = :attempts, locked_until = :locked, updated_at = :time WHERE uuid = :uuid");
+                    $stmt->bindValue(":attempts", $attempts, SQLITE3_INTEGER);
+                    $stmt->bindValue(":locked", $newLock, SQLITE3_INTEGER);
+                    $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
+                    $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
+                    $stmt->execute()->finalize();
+                    $player->sendMessage($newLock > 0
+                        ? $this->text($player, "Too many attempts. Try again later.", "Tedad-e talash ziad ast. Baad dobare emtehan konid.")
+                        : $this->text($player, "Incorrect password.", "Ramz eshtebah ast."));
+                    $this->showLoginForm($player);
+                    return;
+                }
+                $stmt = $this->db->prepare("UPDATE accounts SET failed_attempts = 0, locked_until = 0, last_name = :name, updated_at = :time WHERE uuid = :uuid");
+                $stmt->bindValue(":name", $player->getName(), SQLITE3_TEXT);
+                $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
+                $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
+                $stmt->execute()->finalize();
+                $lang = (string) ($row["language"] ?? $this->defaultLanguage);
+                $this->playerLanguages[$uuid] = in_array($lang, ["english", "finglish"], true) ? $lang : $this->defaultLanguage;
+                $this->markAuthenticated($player);
+                if(isset($result["hash"]) && is_string($result["hash"])){
+                    $this->updatePasswordHash($player, $result["hash"]);
+                }
+                $legacyHash = $this->legacyUsers->get($this->legacyKey($player));
+                if(is_string($legacyHash) && $legacyHash !== "" && hash_equals($legacyHash, (string) $row["password_hash"])){
+                    $this->legacyUsers->remove($this->legacyKey($player));
+                    $this->legacyUsers->save();
+                }
+                $player->sendMessage($this->text($player, "Login successful. Welcome!", "Vorood movafagh bood. Khosh amadid!"));
+                $this->showMenu($player);
+                return;
+            }
+
+            if($operation === "change-password"){
+                if(empty($result["verified"])){
+                    $player->sendMessage($this->text($player, "Current password is incorrect.", "Ramz-e ghadimi eshtebah ast."));
+                    $this->showPasswordForm($player);
+                    return;
+                }
+                if(!isset($result["hash"]) || !is_string($result["hash"])) throw new \RuntimeException("Password worker returned no hash.");
+                $this->updatePasswordHash($player, $result["hash"]);
+                $player->sendMessage($this->text($player, "Password updated.", "Ramz ba movafaghiat taghir kard."));
+                $this->showMenu($player);
+            }
+        }catch(Throwable $exception){
+            $this->getLogger()->error("Password completion error: " . $exception->getMessage());
+            $player->sendMessage($this->text($player, "The operation failed. Please contact staff.", "Amaliyat anjam nashod. Ba staff tamas begirid."));
+        }
+    }
+
     private function showLoginForm(Player $player) : void{
         $player->sendForm(new AuthForm(
-            "Login / Vorood",
-            "Enter your password. / Ramz khod ra vared konid.",
-            ["Password / Ramz"],
+            $this->text($player, "Login", "Vorood"),
+            $this->text($player, "Enter your password.", "Ramz khod ra vared konid."),
+            [$this->text($player, "Password", "Ramz")],
             function(Player $target, mixed $data) : void{
                 if(is_array($data) && isset($data[1]) && is_string($data[1])){
                     $this->authenticate($target, $data[1]);
@@ -219,9 +362,9 @@ final class Main extends PluginBase implements Listener{
 
     private function showRegisterForm(Player $player) : void{
         $player->sendForm(new AuthForm(
-            "Create Account / Sakht Hesab",
-            "Choose a strong password (10-72 bytes). / Ramz ghavi entekhab konid (10 ta 72 byte).",
-            ["Password / Ramz", "Confirm Password / Taiid Ramz"],
+            $this->text($player, "Create Account", "Sakht Hesab"),
+            $this->text($player, "Choose a strong password (10-72 bytes).", "Ramz ghavi entekhab konid (10 ta 72 byte)."),
+            [$this->text($player, "Password", "Ramz"), $this->text($player, "Confirm Password", "Taiid Ramz")],
             function(Player $target, mixed $data) : void{
                 if(!is_array($data) || !isset($data[1], $data[2]) || !is_string($data[1]) || !is_string($data[2])){
                     return;
@@ -249,10 +392,7 @@ final class Main extends PluginBase implements Listener{
                         $this->showLoginForm($target);
                         return;
                     }
-                    $this->insertAccount($target, $data[1]);
-                    $this->markAuthenticated($target);
-                    $target->sendMessage("Account created successfully. / Hesab ba movafaghiat sakhte shod.");
-                    $this->showMenu($target);
+                    $this->startPasswordTask($target, "register", $data[1]);
                 }catch(Throwable $exception){
                     $this->getLogger()->error("Registration error: " . $exception->getMessage());
                     $target->sendMessage("Could not create account. Contact staff. / Sakht hesab anjam nashod.");
@@ -263,9 +403,9 @@ final class Main extends PluginBase implements Listener{
 
     private function showPasswordForm(Player $player) : void{
         $player->sendForm(new AuthForm(
-            "Change Password / Taghire Ramz",
-            "Enter your current and new password. / Ramz ghadimi va jadid ra vared konid.",
-            ["Current Password / Ramz Ghadimi", "New Password / Ramz Jadid"],
+            $this->text($player, "Change Password", "Taghire Ramz"),
+            $this->text($player, "Enter your current and new password.", "Ramz ghadimi va jadid ra vared konid."),
+            [$this->text($player, "Current Password", "Ramz Ghadimi"), $this->text($player, "New Password", "Ramz Jadid")],
             function(Player $target, mixed $data) : void{
                 if(!$this->isAuthenticated($target) || !is_array($data) || !isset($data[1], $data[2]) || !is_string($data[1]) || !is_string($data[2])){
                     return;
@@ -275,26 +415,30 @@ final class Main extends PluginBase implements Listener{
                     $this->showPasswordForm($target);
                     return;
                 }
-                try{
-                    $row = $this->account($this->key($target));
-                    if($row === null || !password_verify($data[1], (string) $row["password_hash"])){
-                        $target->sendMessage("Current password is incorrect. / Ramz ghadimi eshtebah ast.");
-                        $this->showPasswordForm($target);
-                        return;
-                    }
-                    $this->updatePassword($target, $data[2]);
-                    $target->sendMessage("Password updated. / Ramz ba movafaghiat taghir kard.");
-                    $this->showMenu($target);
-                }catch(Throwable $exception){
-                    $this->getLogger()->error("Password update error: " . $exception->getMessage());
-                    $target->sendMessage("Could not update password. / Taghire ramz anjam nashod.");
-                }
+                $row = $this->account($this->key($target));
+                if($row === null) return;
+                $this->startPasswordTask($target, "change-password", $data[1], (string) $row["password_hash"], $data[2]);
             }
         ));
     }
 
+    private function showLanguageForm(Player $player) : void{
+        $player->sendForm(new LanguageForm($this->language($player), function(Player $target, mixed $data) : void{
+            if(!$this->isAuthenticated($target) || !is_int($data) || !in_array($data, [0, 1], true)) return;
+            $language = $data === 0 ? "english" : "finglish";
+            $stmt = $this->db->prepare("UPDATE accounts SET language = :language, updated_at = :time WHERE uuid = :uuid");
+            $stmt->bindValue(":language", $language, SQLITE3_TEXT);
+            $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
+            $stmt->bindValue(":uuid", $this->key($target), SQLITE3_TEXT);
+            $stmt->execute()->finalize();
+            $this->playerLanguages[$this->key($target)] = $language;
+            $target->sendMessage($this->text($target, "Language preference saved.", "Zaban-e shoma zakhire shod."));
+            $this->showMenu($target);
+        }));
+    }
+
     private function showMenu(Player $player) : void{
-        $player->sendForm(new MenuForm(function(Player $target, mixed $data) : void{
+        $player->sendForm(new MenuForm($this->language($player), function(Player $target, mixed $data) : void{
             if(!$this->isAuthenticated($target) || !is_int($data)){
                 return;
             }
@@ -305,6 +449,8 @@ final class Main extends PluginBase implements Listener{
                 $this->joinedAt[$this->key($target)] = time();
                 $target->sendMessage("You are logged out. / Az hesab kharej shodid.");
                 $this->showLoginForm($target);
+            }elseif($data === 2){
+                $this->showLanguageForm($target);
             }
         }));
     }
@@ -317,89 +463,38 @@ final class Main extends PluginBase implements Listener{
 
     private function authenticate(Player $player, string $password) : void{
         $uuid = $this->key($player);
-        $now = time();
-
         try{
             $row = $this->account($uuid);
             $oldHash = $this->legacyUsers->get($this->legacyKey($player));
             $legacy = is_string($oldHash) && $oldHash !== "";
-            if($row === null){
-                if($legacy){
-                    $stmt = $this->db->prepare(
-                        "INSERT OR IGNORE INTO accounts(uuid, last_name, password_hash, created_at, updated_at) " .
-                        "VALUES(:uuid, :name, :hash, :created, :updated)"
-                    );
-                    $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
-                    $stmt->bindValue(":name", $player->getName(), SQLITE3_TEXT);
-                    $stmt->bindValue(":hash", $oldHash, SQLITE3_TEXT);
-                    $stmt->bindValue(":created", $now, SQLITE3_INTEGER);
-                    $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
-                    $stmt->execute()->finalize();
-                    $row = $this->account($uuid);
-                }
+            if($row === null && $legacy){
+                $now = time();
+                $stmt = $this->db->prepare("INSERT OR IGNORE INTO accounts(uuid, last_name, password_hash, created_at, updated_at, language) VALUES(:uuid, :name, :hash, :created, :updated, :language)");
+                $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
+                $stmt->bindValue(":name", $player->getName(), SQLITE3_TEXT);
+                $stmt->bindValue(":hash", $oldHash, SQLITE3_TEXT);
+                $stmt->bindValue(":created", $now, SQLITE3_INTEGER);
+                $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
+                $stmt->bindValue(":language", $this->defaultLanguage, SQLITE3_TEXT);
+                $stmt->execute()->finalize();
+                $row = $this->account($uuid);
             }
-
             if($row === null){
-                $player->sendMessage("No account found. Create one when prompted. / Hesab peyda nashod.");
+                $player->sendMessage($this->text($player, "No account found. Create one first.", "Hesab peyda nashod. Aval hesab besazid."));
                 $this->showRegisterForm($player);
                 return;
             }
-
             $lockedUntil = (int) ($row["locked_until"] ?? 0);
-            if($lockedUntil > $now){
-                $remaining = $lockedUntil - $now;
-                $player->sendMessage("Login locked for {$remaining} seconds. / Vorood baraye {$remaining} sanie ghofl ast.");
+            if($lockedUntil > time()){
+                $remaining = $lockedUntil - time();
+                $player->sendMessage($this->text($player, "Login locked for {$remaining} seconds.", "Vorood baraye {$remaining} sanie ghofl ast."));
                 $this->showLoginForm($player);
                 return;
             }
-
-            if(!password_verify($password, (string) $row["password_hash"])){
-                $attempts = (int) ($row["failed_attempts"] ?? 0) + 1;
-                $newLock = $attempts >= $this->maxAttempts ? $now + $this->lockSeconds : 0;
-                if($newLock > 0){
-                    $attempts = 0;
-                }
-                $stmt = $this->db->prepare(
-                    "UPDATE accounts SET failed_attempts = :attempts, locked_until = :locked, updated_at = :time WHERE uuid = :uuid"
-                );
-                $stmt->bindValue(":attempts", $attempts, SQLITE3_INTEGER);
-                $stmt->bindValue(":locked", $newLock, SQLITE3_INTEGER);
-                $stmt->bindValue(":time", $now, SQLITE3_INTEGER);
-                $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
-                $stmt->execute()->finalize();
-
-                if($newLock > 0){
-                    $player->sendMessage("Too many attempts. Try again later. / Talash bis az had; baad dobare emtehan konid.");
-                }else{
-                    $player->sendMessage("Incorrect password. / Ramz eshtebah ast.");
-                }
-                $this->showLoginForm($player);
-                return;
-            }
-
-            if($legacy && hash_equals((string) $oldHash, (string) $row["password_hash"])){
-                $this->legacyUsers->remove($this->legacyKey($player));
-                $this->legacyUsers->save();
-            }
-
-            $stmt = $this->db->prepare(
-                "UPDATE accounts SET failed_attempts = 0, locked_until = 0, last_name = :name, updated_at = :time WHERE uuid = :uuid"
-            );
-            $stmt->bindValue(":name", $player->getName(), SQLITE3_TEXT);
-            $stmt->bindValue(":time", $now, SQLITE3_INTEGER);
-            $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
-            $stmt->execute()->finalize();
-
-            if(password_needs_rehash((string) $row["password_hash"], $this->passwordAlgorithm())){
-                $this->updatePassword($player, $password);
-            }
-
-            $this->markAuthenticated($player);
-            $player->sendMessage("Login successful. Welcome! / Vorood movafagh.");
-            $this->showMenu($player);
+            $this->startPasswordTask($player, "login", $password, (string) $row["password_hash"]);
         }catch(Throwable $exception){
-            $this->getLogger()->error("Authentication error: " . $exception->getMessage());
-            $player->sendMessage("Authentication is temporarily unavailable. / Emkan vorood mojood nist.");
+            $this->getLogger()->error("Authentication preparation error: " . $exception->getMessage());
+            $player->sendMessage($this->text($player, "Authentication is temporarily unavailable.", "Emkan vorood felan mojood nist."));
         }
     }
 
@@ -410,7 +505,10 @@ final class Main extends PluginBase implements Listener{
         $this->joinedAt[$id] = time();
 
         try{
-            $hasAccount = $this->account($id) !== null;
+            $accountRow = $this->account($id);
+            $language = (string) ($accountRow["language"] ?? $this->defaultLanguage);
+            $this->playerLanguages[$id] = in_array($language, ["english", "finglish"], true) ? $language : $this->defaultLanguage;
+            $hasAccount = $accountRow !== null;
             $legacy = $this->legacyUsers->get($this->legacyKey($player));
             if($hasAccount || (is_string($legacy) && $legacy !== "")){
                 $player->sendMessage("Please log in. / Lotfan login konid.");
@@ -427,7 +525,7 @@ final class Main extends PluginBase implements Listener{
 
     public function onQuit(PlayerQuitEvent $event) : void{
         $id = $this->key($event->getPlayer());
-        unset($this->authenticated[$id], $this->joinedAt[$id]);
+        unset($this->authenticated[$id], $this->joinedAt[$id], $this->pendingTasks[$id], $this->playerLanguages[$id]);
     }
 
     public function onCommandPreprocess(PlayerCommandPreprocessEvent $event) : void{

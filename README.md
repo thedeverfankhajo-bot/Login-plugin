@@ -1,4 +1,4 @@
-# RealErfanLogin 4.0.0
+# RealErfanLogin 4.1.0
 
 Secure, form-only account authentication for PocketMine-MP API 5.
 
@@ -9,12 +9,12 @@ Secure, form-only account authentication for PocketMine-MP API 5.
 
 - Registration and login open automatically when a player joins.
 - No plugin commands are registered. All account actions use Bedrock forms.
-- English + Finglish interface text (Latin alphabet only).
+- Per-player English or Finglish language preference, stored in SQLite and retained across sessions.
 - Password confirmation during registration.
 - Password change and logout in the in-game account menu.
 - UUID-based account identity.
 - SQLite database with prepared statements, WAL mode and persistent failed-login counters.
-- Argon2id password hashing when supported by PHP; otherwise PHP's `PASSWORD_DEFAULT`.
+- Password hashing, verification, and rehashing run in PocketMine asynchronous worker tasks, not the server tick thread. Argon2id is used when supported; otherwise PHP's `PASSWORD_DEFAULT`.
 - Automatic password-hash upgrades after successful login.
 - Configurable failed-login limit, lock duration and authentication timeout.
 - Unauthenticated players cannot chat, run commands, move, interact, perform inventory transactions, break/place blocks, drop or consume items, or take damage. Inventory transaction cancellation covers slot moves, splits, drags and creative inventory actions.
@@ -44,9 +44,10 @@ The plugin copies `resources/config.yml` into its data folder on first start.
 max-login-attempts: 5
 login-lock-seconds: 300
 authentication-timeout-seconds: 120
+default-language: english
 ```
 
-Values are bounded internally to prevent unsafe or unreasonable settings. `language` is reserved for selecting the server-wide interface language (`english` or `finglish`).
+Values are bounded internally to prevent unsafe or unreasonable settings. `default-language` selects the initial language for new accounts (`english` or `finglish`); each player can change their own preference from the account form menu.
 
 ## Database and migration
 
@@ -71,7 +72,7 @@ If a previous installation has `users.yml`, the matching legacy password hash is
 
 **Identity note:** UUID authentication depends on the server's identity configuration. For online-mode servers, keep the server authentication configuration secure. Offline-mode servers cannot independently prove ownership of a Minecraft account; use a trusted network and protect access to the server.
 
-This project is syntax/package checked by GitHub Actions. Always integration-test on the exact PocketMine-MP build before production use. It has not undergone an independent security audit.
+GitHub Actions uses the official PocketMine-MP PHP binary distribution to boot an API 5 server and verify that the plugin loads. This smoke test verifies startup and plugin enablement; it is not a full multiplayer security audit.
 
 ## Build
 
