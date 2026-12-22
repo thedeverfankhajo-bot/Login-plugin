@@ -2,42 +2,69 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
-$pluginYml = $root . "/plugin.yml";
-$source = $root . "/src";
+$manifestPath = $root . "/plugin.yml";
+$sourcePath = $root . "/src";
+$resourcesPath = $root . "/resources";
+$licensePath = $root . "/LICENSE";
 $output = $root . "/build/RealErfanLogin.phar";
 
-if(!is_file($pluginYml) || !is_dir($source)){
-    fwrite(STDERR, "Missing plugin.yml or src directory.\n");
+function failBuild(string $message) : never{
+    fwrite(STDERR, $message . PHP_EOL);
     exit(1);
+}
+
+if(!is_file($manifestPath) || !is_dir($sourcePath) || !is_dir($resourcesPath)){
+    failBuild("Missing plugin.yml, src, or resources directory.");
+}
+if(!is_file($licensePath)){
+    failBuild("Missing LICENSE file.");
 }
 if(!extension_loaded("phar")){
-    fwrite(STDERR, "PHP Phar extension is required.\n");
-    exit(1);
+    failBuild("PHP Phar extension is required.");
 }
-$manifest = file_get_contents($pluginYml);
-if(!is_string($manifest) || preg_match('/^commands:/m', $manifest) === 1){
-    fwrite(STDERR, "The form-only plugin must not declare commands.\n");
-    exit(1);
+
+$manifest = file_get_contents($manifestPath);
+if(!is_string($manifest)){
+    failBuild("Unable to read plugin.yml.");
 }
-@mkdir(dirname($output), 0777, true);
-if(file_exists($output)) unlink($output);
+if(preg_match('/^commands\\s*:/m', $manifest) === 1){
+    failBuild("The form-only plugin must not declare commands.");
+}
+if(!preg_match('/^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$/m', $manifest, $versionMatch)){
+    failBuild("plugin.yml must contain a semantic version.");
+}
+$version = $versionMatch[1];
+
+if(!is_dir(dirname($output)) && !mkdir(dirname($output), 0770, true) && !is_dir(dirname($output))){
+    failBuild("Unable to create build directory.");
+}
+if(file_exists($output) && !unlink($output)){
+    failBuild("Unable to replace existing PHAR.");
+}
+
 $phar = new Phar($output);
 $phar->startBuffering();
-$phar->setStub(<<<'STUB'
-<?php
-__HALT_COMPILER();
-STUB);
-$iterator = new RecursiveIteratorIterator(
-    new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
-);
-foreach($iterator as $file){
-    if(!$file->isFile()) continue;
-    $path = $file->getPathname();
-    $relative = substr($path, strlen($root) + 1);
-    if(str_starts_with($relative, ".git/") || str_starts_with($relative, ".github/") || str_starts_with($relative, "build/") || str_starts_with($relative, "tools/") || str_starts_with($relative, "bin/") || str_starts_with($relative, "smoke/") || str_starts_with($relative, "tests/")) continue;
-    if(in_array($relative, ["composer.json", "composer.lock", ".gitignore"], true)) continue;
-    $phar->addFile($path, $relative);
+$phar->setStub("<?php __HALT_COMPILER();");
+$phar->addFile($manifestPath, "plugin.yml");
+$phar->addFile($licensePath, "LICENSE");
+
+foreach(["src" => $sourcePath, "resources" => $resourcesPath] as $archiveDirectory => $filesystemDirectory){
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($filesystemDirectory, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach($iterator as $file){
+        if(!$file->isFile()) continue;
+        $relative = $archiveDirectory . "/" . substr($file->getPathname(), strlen($filesystemDirectory) + 1);
+        $phar->addFile($file->getPathname(), $relative);
+    }
 }
-$phar->setMetadata(["name" => "RealErfanLogin", "version" => "4.1.0", "api" => "5.0.0"]);
+
+$phar->setMetadata([
+    "name" => "RealErfanLogin",
+    "version" => $version,
+    "api" => "5.0.0",
+    "author" => "RealErfanPM"
+]);
 $phar->stopBuffering();
-echo "Built " . $output . PHP_EOL;
+
+echo "Built RealErfanLogin " . $version . ": " . $output . PHP_EOL;
