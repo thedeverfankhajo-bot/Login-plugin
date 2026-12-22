@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace RealErfanPM\\Login;
+namespace RealErfanPM\Login;
 
-use pocketmine\\event\\Listener;
-use pocketmine\\event\\player\\PlayerJoinEvent;
-use pocketmine\\event\\player\\PlayerQuitEvent;
-use pocketmine\\event\\player\\PlayerMoveEvent;
-use pocketmine\\event\\player\\PlayerChatEvent;
-use pocketmine\\event\\player\\PlayerCommandPreprocessEvent;
-use pocketmine\\event\\player\\PlayerInteractEvent;
-use pocketmine\\event\\block\\BlockBreakEvent;
-use pocketmine\\event\\block\\BlockPlaceEvent;
-use pocketmine\\event\\entity\\EntityDamageEvent;
-use pocketmine\\player\\Player;
-use pocketmine\\command\\Command;
-use pocketmine\\command\\CommandSender;
-use pocketmine\\plugin\\PluginBase;
-use pocketmine\\utils\\Config;
+use pocketmine\event\Listener;
+use pocketmine\event\player\PlayerJoinEvent;
+use pocketmine\event\player\PlayerQuitEvent;
+use pocketmine\event\player\PlayerMoveEvent;
+use pocketmine\event\player\PlayerChatEvent;
+use pocketmine\event\player\PlayerCommandPreprocessEvent;
+use pocketmine\event\player\PlayerInteractEvent;
+use pocketmine\event\block\BlockBreakEvent;
+use pocketmine\event\block\BlockPlaceEvent;
+use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\player\Player;
+use pocketmine\command\Command;
+use pocketmine\command\CommandSender;
+use pocketmine\plugin\PluginBase;
+use pocketmine\utils\Config;
 
 final class Main extends PluginBase implements Listener{
 
@@ -125,7 +125,7 @@ final class Main extends PluginBase implements Listener{
         }
 
         $message = strtolower(trim($event->getMessage()));
-        if(preg_match('~^/(login|l|register|reg)(\\s|$)~', $message) !== 1){
+        if(preg_match('~^/(login|l|register|reg)(\s|$)~', $message) !== 1){
             $event->cancel();
             $player->sendMessage("§cابتدا باید وارد شوید یا ثبت‌نام کنید.");
         }
