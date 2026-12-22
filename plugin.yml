@@ -1,5 +1,5 @@
 name: RealErfanLogin
-main: RealErfanPM\\Login\\Main
+main: RealErfanPM\Login\Main
 version: 4.0.0
 api: 5.0.0
 author: RealErfanPM
