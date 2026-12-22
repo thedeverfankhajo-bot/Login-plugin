@@ -46,6 +46,23 @@ jobs:
         run: |
           php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
 
+      - name: Boot PocketMine-MP API 5 and load plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke/plugins
+          cp build/RealErfanLogin.phar smoke/plugins/RealErfanLogin.phar
+          cd smoke
+          curl --fail --silent --show-error --location https://github.com/pmmp/PocketMine-MP/releases/latest/download/PocketMine-MP.phar --output PocketMine-MP.phar
+          set +e
+          timeout 60s php PocketMine-MP.phar --no-wizard --disable-ansi > server.log 2>&1
+          result=$?
+          set -e
+          cat server.log
+          if [[ $result -ne 0 && $result -ne 124 ]]; then exit "$result"; fi
+          grep -F 'RealErfanLogin enabled: form-only authentication.' server.log
+          if grep -E 'CRITICAL|ParseError|ClassNotFoundException|ReflectionException' server.log; then exit 1; fi
+
       - name: Upload PHAR artifact
         uses: actions/upload-artifact@v4
         with:
