@@ -45,7 +45,11 @@ jobs:
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/Main.php
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/PasswordTask.php
           "$PHP_BINARY_PATH" -l tools/build-phar.php
+          "$PHP_BINARY_PATH" -l tests/integration.php
           if grep -Eq 'password_(hash|verify)\(' src/RealErfanPM/Login/Main.php; then echo 'Password CPU work must stay in PasswordTask' >&2; exit 1; fi
+
+      - name: Run authentication integration tests
+        run: "$PHP_BINARY_PATH" tests/integration.php
 
       - name: Check form-only manifest
         run: |
