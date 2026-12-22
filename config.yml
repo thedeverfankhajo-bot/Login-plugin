@@ -1,0 +1,4 @@
+# RealErfanLogin configuration
+max-login-attempts: 5
+login-lock-seconds: 60
+authentication-timeout-seconds: 120
