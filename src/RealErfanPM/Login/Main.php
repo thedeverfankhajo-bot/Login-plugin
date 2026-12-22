@@ -103,7 +103,9 @@ final class Main extends PluginBase implements Listener{
         }
 
         $this->db = new SQLite3($this->getDataFolder() . "accounts.sqlite3");
-        if(method_exists($this->db, "enableExceptions")){\n            $this->db->enableExceptions(true);\n        }
+        if(method_exists($this->db, "enableExceptions")){
+            $this->db->enableExceptions(true);
+        }
         $this->db->busyTimeout(5000);
         $this->db->exec("PRAGMA journal_mode=WAL");
         $this->db->exec("PRAGMA foreign_keys=ON");
