@@ -17,7 +17,7 @@ Secure, form-only account authentication for PocketMine-MP API 5.
 - Argon2id password hashing when supported by PHP; otherwise PHP's `PASSWORD_DEFAULT`.
 - Automatic password-hash upgrades after successful login.
 - Configurable failed-login limit, lock duration and authentication timeout.
-- Unauthenticated players cannot chat, run commands, move, interact, break/place blocks, drop or consume items, or take damage.
+- Unauthenticated players cannot chat, run commands, move, interact, perform inventory transactions, break/place blocks, drop or consume items, or take damage. Inventory transaction cancellation covers slot moves, splits, drags and creative inventory actions.
 - Legacy `users.yml` password hashes are migrated after a successful login.
 - No external FormAPI dependency.
 
@@ -46,7 +46,7 @@ login-lock-seconds: 300
 authentication-timeout-seconds: 120
 ```
 
-Values are bounded internally to prevent unsafe or unreasonable settings.
+Values are bounded internally to prevent unsafe or unreasonable settings. `language` is reserved for selecting the server-wide interface language (`english` or `finglish`).
 
 ## Database and migration
 

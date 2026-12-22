@@ -8,6 +8,7 @@ use pocketmine\event\Listener;
 use pocketmine\event\block\BlockBreakEvent;
 use pocketmine\event\block\BlockPlaceEvent;
 use pocketmine\event\entity\EntityDamageEvent;
+use pocketmine\event\inventory\InventoryTransactionEvent;
 use pocketmine\event\player\PlayerChatEvent;
 use pocketmine\event\player\PlayerCommandPreprocessEvent;
 use pocketmine\event\player\PlayerDropItemEvent;
@@ -448,6 +449,18 @@ final class Main extends PluginBase implements Listener{
             $to = $event->getTo();
             if($from->getFloorX() !== $to->getFloorX() || $from->getFloorY() !== $to->getFloorY() || $from->getFloorZ() !== $to->getFloorZ()){
                 $event->cancel();
+            }
+        }
+    }
+
+    /** Blocks slot moves, splits, drags and creative inventory actions before authentication. */
+    public function onInventoryTransaction(InventoryTransactionEvent $event) : void{
+        foreach($event->getTransaction()->getInventories() as $inventory){
+            foreach($inventory->getViewers() as $viewer){
+                if(!$this->isAuthenticated($viewer)){
+                    $event->cancel();
+                    return;
+                }
             }
         }
     }
