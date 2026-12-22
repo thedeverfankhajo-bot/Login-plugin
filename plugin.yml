@@ -1,23 +1,7 @@
 name: RealErfanLogin
-main: RealErfanPM\Login\Main
-version: 3.0.0
+main: RealErfanPM\\Login\\Main
+version: 4.0.0
 api: 5.0.0
 author: RealErfanPM
-description: Form-based authentication with SQLite storage for PocketMine-MP API 5.
+description: Secure form-only account authentication for PocketMine-MP API 5.
 website: https://github.com/thedeverfankhajo-bot/Login-plugin
-commands:
-  register:
-    description: Open the in-game registration form
-    usage: "/register"
-    aliases: [reg]
-  login:
-    description: Open the in-game login form
-    usage: "/login"
-    aliases: [l]
-  changepassword:
-    description: Open the password change form
-    usage: "/changepassword"
-    aliases: [changepass]
-  logout:
-    description: Log out of your account
-    usage: "/logout"
