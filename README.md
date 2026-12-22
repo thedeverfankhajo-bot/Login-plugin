@@ -239,8 +239,7 @@ permission to redistribute, sublicense, resell, bundle, or use the plugin as
 part of a commercial service. Commercial deployment, redistribution, or
 integration requires a separate written license from the copyright holder.
 
-See [LICENSE](LICENSE), [SUPPORT.md](SUPPORT.md), and
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). This repository does not currently
+See [LICENSE](LICENSE), [SUPPORT.md](SUPPORT.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and the [commercialization readiness notes](docs/COMMERCIALIZATION.md). This repository does not currently
 promise a paid support SLA, hosting service, or enterprise warranty.
 The licensing text is a project notice and is not legal advice.
 
