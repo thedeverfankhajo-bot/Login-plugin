@@ -164,7 +164,18 @@ final class Main extends PluginBase implements Listener{
             $legacy = false;
             if($row === null){
                 $old = $this->legacyUsers->get($this->legacyKey($p));
-                if(is_string($old) && $old !== ""){ $row = ["password_hash" => $old, "failed_attempts" => 0, "locked_until" => 0]; $legacy = true; }
+                if(is_string($old) && $old !== ""){
+                    // Copy the old hash first so failed attempts are rate-limited persistently too.
+                    $stmt = $this->db->prepare("INSERT OR IGNORE INTO accounts(uuid,last_name,password_hash,failed_attempts,locked_until,created_at,updated_at) VALUES(:uuid,:name,:hash,0,0,:created,:updated)");
+                    $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
+                    $stmt->bindValue(":name", $p->getName(), SQLITE3_TEXT);
+                    $stmt->bindValue(":hash", $old, SQLITE3_TEXT);
+                    $stmt->bindValue(":created", $now, SQLITE3_INTEGER);
+                    $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
+                    $stmt->execute()->finalize();
+                    $row = $this->account($uuid);
+                    $legacy = true;
+                }
             }
             if($row === null){ $p->sendMessage("§cحسابی پیدا نشد؛ از /register استفاده کنید."); return; }
             $locked = (int) ($row["locked_until"] ?? 0);
@@ -173,29 +184,20 @@ final class Main extends PluginBase implements Listener{
                 $attempts = (int) ($row["failed_attempts"] ?? 0) + 1;
                 $newLock = $attempts >= $this->maxAttempts ? $now + $this->lockSeconds : 0;
                 if($newLock > 0) $attempts = 0;
-                if(!$legacy){
-                    $stmt = $this->db->prepare("UPDATE accounts SET failed_attempts=:attempts,locked_until=:locked,updated_at=:time WHERE uuid=:uuid");
-                    $stmt->bindValue(":attempts", $attempts, SQLITE3_INTEGER);
-                    $stmt->bindValue(":locked", $newLock, SQLITE3_INTEGER);
-                    $stmt->bindValue(":time", $now, SQLITE3_INTEGER);
-                    $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
-                    $stmt->execute()->finalize();
-                }
+                $stmt = $this->db->prepare("UPDATE accounts SET failed_attempts=:attempts,locked_until=:locked,updated_at=:time WHERE uuid=:uuid");
+                $stmt->bindValue(":attempts", $attempts, SQLITE3_INTEGER);
+                $stmt->bindValue(":locked", $newLock, SQLITE3_INTEGER);
+                $stmt->bindValue(":time", $now, SQLITE3_INTEGER);
+                $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
+                $stmt->execute()->finalize();
                 $p->sendMessage($newLock > 0 ? "§cورود برای {$this->lockSeconds} ثانیه قفل شد." : "§cرمز اشتباه است.");
                 return;
             }
             if($legacy){
-                $stmt = $this->db->prepare("INSERT OR REPLACE INTO accounts(uuid,last_name,password_hash,failed_attempts,locked_until,created_at,updated_at) VALUES(:uuid,:name,:hash,0,0,:created,:updated)");
-                $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
-                $stmt->bindValue(":name", $p->getName(), SQLITE3_TEXT);
-                $oldHash = (string) $row["password_hash"];
-                $stmt->bindValue(":hash", password_needs_rehash($oldHash, $this->algorithm()) ? $this->hashPassword($password) : $oldHash, SQLITE3_TEXT);
-                $stmt->bindValue(":created", $now, SQLITE3_INTEGER);
-                $stmt->bindValue(":updated", $now, SQLITE3_INTEGER);
-                $stmt->execute()->finalize();
                 $this->legacyUsers->remove($this->legacyKey($p));
                 $this->legacyUsers->save();
-            }else{
+            }
+            {
                 $stmt = $this->db->prepare("UPDATE accounts SET failed_attempts=0,locked_until=0,last_name=:name,updated_at=:time WHERE uuid=:uuid");
                 $stmt->bindValue(":name", $p->getName(), SQLITE3_TEXT);
                 $stmt->bindValue(":time", $now, SQLITE3_INTEGER);
