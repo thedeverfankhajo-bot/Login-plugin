@@ -166,7 +166,7 @@ final class Main extends PluginBase implements Listener{
             foreach($this->getServer()->getOnlinePlayers() as $player){
                 $id = $this->key($player);
                 if(!$this->isAuthenticated($player) && isset($this->joinedAt[$id]) && $now - $this->joinedAt[$id] >= $this->authTimeout){
-                    $player->kick("Authentication timed out. / Mohlat vorood tamam shod.");
+                    $player->kick($this->text($player, "Authentication timed out.", "Mohlat-e vorood tamam shod."));
                 }
             }
         }), 20);
@@ -194,18 +194,6 @@ final class Main extends PluginBase implements Listener{
 
     private function isAuthenticated(Player $player) : bool{
         return isset($this->authenticated[$this->key($player)]);
-    }
-
-    private function passwordAlgorithm() : string|int{
-        return defined("PASSWORD_ARGON2ID") ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
-    }
-
-    private function hashPassword(string $password) : string{
-        $hash = password_hash($password, $this->passwordAlgorithm());
-        if(!is_string($hash)){
-            throw new \RuntimeException("Password hashing failed.");
-        }
-        return $hash;
     }
 
     private function validPassword(string $password) : bool{
@@ -370,32 +358,32 @@ final class Main extends PluginBase implements Listener{
                     return;
                 }
                 if(!$this->validPassword($data[1])){
-                    $target->sendMessage("Password must be 10-72 bytes. / Ramz bayad 10 ta 72 byte bashad.");
+                    $target->sendMessage($this->text($target, "Password must be 10-72 bytes.", "Ramz bayad 10 ta 72 byte bashad."));
                     $this->showRegisterForm($target);
                     return;
                 }
                 if(!hash_equals($data[1], $data[2])){
-                    $target->sendMessage("Passwords do not match. / Ramzha yeksan nistand.");
+                    $target->sendMessage($this->text($target, "Passwords do not match.", "Ramzha yeksan nistand."));
                     $this->showRegisterForm($target);
                     return;
                 }
 
                 try{
                     if($this->account($this->key($target)) !== null){
-                        $target->sendMessage("Account already exists. / Hesab az ghabl vojood darad.");
+                        $target->sendMessage($this->text($target, "Account already exists.", "Hesab az ghabl vojood darad."));
                         $this->showLoginForm($target);
                         return;
                     }
                     $legacy = $this->legacyUsers->get($this->legacyKey($target));
                     if(is_string($legacy) && $legacy !== ""){
-                        $target->sendMessage("Legacy account found. Please log in to migrate it. / Hesab ghadimi peyda shod; login konid.");
+                        $target->sendMessage($this->text($target, "Legacy account found. Please log in to migrate it.", "Hesab ghadimi peyda shod; login konid."));
                         $this->showLoginForm($target);
                         return;
                     }
                     $this->startPasswordTask($target, "register", $data[1]);
                 }catch(Throwable $exception){
                     $this->getLogger()->error("Registration error: " . $exception->getMessage());
-                    $target->sendMessage("Could not create account. Contact staff. / Sakht hesab anjam nashod.");
+                    $target->sendMessage($this->text($target, "Could not create account. Contact staff.", "Sakht hesab anjam nashod. Ba staff tamas begirid."));
                 }
             }
         ));
@@ -411,7 +399,7 @@ final class Main extends PluginBase implements Listener{
                     return;
                 }
                 if(!$this->validPassword($data[2])){
-                    $target->sendMessage("New password must be 10-72 bytes. / Ramz jadid bayad 10 ta 72 byte bashad.");
+                    $target->sendMessage($this->text($target, "New password must be 10-72 bytes.", "Ramz jadid bayad 10 ta 72 byte bashad."));
                     $this->showPasswordForm($target);
                     return;
                 }
@@ -447,7 +435,7 @@ final class Main extends PluginBase implements Listener{
             }elseif($data === 1){
                 unset($this->authenticated[$this->key($target)]);
                 $this->joinedAt[$this->key($target)] = time();
-                $target->sendMessage("You are logged out. / Az hesab kharej shodid.");
+                $target->sendMessage($this->text($target, "You are logged out.", "Az hesab kharej shodid."));
                 $this->showLoginForm($target);
             }elseif($data === 2){
                 $this->showLanguageForm($target);
@@ -511,15 +499,15 @@ final class Main extends PluginBase implements Listener{
             $hasAccount = $accountRow !== null;
             $legacy = $this->legacyUsers->get($this->legacyKey($player));
             if($hasAccount || (is_string($legacy) && $legacy !== "")){
-                $player->sendMessage("Please log in. / Lotfan login konid.");
+                $player->sendMessage($this->text($player, "Please log in.", "Lotfan login konid."));
                 $this->showLoginForm($player);
             }else{
-                $player->sendMessage("Create your account to continue. / Baraye edame hesab besazid.");
+                $player->sendMessage($this->text($player, "Create your account to continue.", "Baraye edame hesab besazid."));
                 $this->showRegisterForm($player);
             }
         }catch(Throwable $exception){
             $this->getLogger()->error("Join authentication error: " . $exception->getMessage());
-            $player->kick("Authentication service unavailable. / System vorood mojood nist.");
+            $player->kick($this->text($player, "Authentication service unavailable.", "System-e vorood mojood nist."));
         }
     }
 
@@ -531,7 +519,7 @@ final class Main extends PluginBase implements Listener{
     public function onCommandPreprocess(PlayerCommandPreprocessEvent $event) : void{
         if(!$this->isAuthenticated($event->getPlayer())){
             $event->cancel();
-            $event->getPlayer()->sendMessage("Please authenticate using the form. / Az form baraye vorood estefade konid.");
+            $event->getPlayer()->sendMessage($this->text($event->getPlayer(), "Please authenticate using the form.", "Az form baraye vorood estefade konid."));
         }
     }
 
