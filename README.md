@@ -1,40 +1,95 @@
-# RealErfanLogin 4.1.0
+# RealErfanLogin
 
-Secure, form-only account authentication for PocketMine-MP API 5.
+[![Build and integration tests](https://github.com/thedeverfankhajo-bot/Login-plugin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/thedeverfankhajo-bot/Login-plugin/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/thedeverfankhajo-bot/Login-plugin)](https://github.com/thedeverfankhajo-bot/Login-plugin/releases)
+[![License](https://img.shields.io/badge/license-proprietary-informational)](LICENSE)
 
-**Author:** RealErfanPM  
-**Repository:** https://github.com/thedeverfankhajo-bot/Login-plugin
+**Secure, form-only account authentication for PocketMine-MP API 5.**
 
-## Main features
+- **Product:** RealErfanLogin
+- **Author:** RealErfanPM
+- **Current version:** 4.2.0
+- **Runtime:** PocketMine-MP API 5 / PHP runtime supplied for PMMP 5
+- **Storage:** SQLite, local to one server instance
+- **Player interface:** Bedrock forms only; no plugin commands
+- **Languages:** English and Finglish, selectable per player
 
-- Registration and login open automatically when a player joins.
-- No plugin commands are registered. All account actions use Bedrock forms.
-- Per-player English or Finglish language preference, stored in SQLite and retained across sessions.
-- Password confirmation during registration.
-- Password change and logout in the in-game account menu.
+Repository: https://github.com/thedeverfankhajo-bot/Login-plugin
+
+## Product overview
+
+RealErfanLogin adds an account-registration and login gate to a PocketMine-MP
+server. Players register or authenticate through Bedrock forms before they can
+use normal gameplay. Password CPU work is delegated to PocketMine asynchronous
+workers so hashing and verification do not block the main server tick.
+
+The plugin is designed for server owners who want a self-contained login flow
+without a separate FormAPI dependency, chat-based password commands, or
+third-party account service.
+
+## Feature set
+
+### Player experience
+- Automatic registration form for players without an account.
+- Automatic login form for returning players.
+- Password confirmation on registration.
+- In-game account menu after successful authentication.
+- Password change after verifying the current password.
+- Immediate logout and return to the login form.
+- Independent English/Finglish language selection and persistence.
+- No phone number, email address, or external identity provider required.
+- No commands registered by this plugin.
+
+### Authentication and storage
 - UUID-based account identity.
-- SQLite database with prepared statements, WAL mode and persistent failed-login counters.
-- Password hashing, verification, and rehashing run in PocketMine asynchronous worker tasks, not the server tick thread. Argon2id is used when supported; otherwise PHP's `PASSWORD_DEFAULT`.
-- Automatic password-hash upgrades after successful login.
-- Configurable failed-login limit, lock duration and authentication timeout.
-- Unauthenticated players cannot chat, run commands, move, interact, perform inventory transactions, break/place blocks, drop or consume items, or take damage. Inventory transaction cancellation covers slot moves, splits, drags and creative inventory actions.
-- Legacy `users.yml` password hashes are migrated after a successful login.
-- No external FormAPI dependency.
+- SQLite account store with prepared statements.
+- SQLite WAL mode and persistent failed-login counters.
+- Argon2id when supported by the PHP runtime; `PASSWORD_DEFAULT` fallback.
+- Password hashing, verification, and rehashing on asynchronous workers.
+- Automatic hash upgrade after successful authentication when the runtime
+  reports that a stored hash needs rehashing.
+- Per-account failed-login threshold and lock duration.
+- Legacy `users.yml` hash migration after successful login.
+- Player-specific state and language cache keyed by UUID.
 
-## Form-only operation
+### Pre-authentication restrictions
+Until authentication succeeds, the plugin blocks player commands, chat,
+movement, interaction, inventory transactions, block breaking and placement,
+item dropping and consumption, and player damage. Inventory transaction
+cancellation covers inventory moves, splits, drags, and creative actions.
 
-There are no `/login`, `/register`, `/logout`, or password-management commands. The plugin does not declare any commands in `plugin.yml`.
+### Operational behavior
+- Configurable authentication timeout.
+- No external runtime FormAPI dependency.
+- PHAR build with an explicit inclusion list.
+- CI linting, scenario tests, actual PocketMine startup validation, and live
+  Bedrock protocol form-flow tests.
 
-1. New players receive the registration form on join.
-2. Existing players receive the login form on join.
-3. After successful authentication, the account menu provides password change and logout.
-4. Logging out immediately returns the player to the login form.
+## Installation
 
-## Requirements
+1. Download `RealErfanLogin.phar` from the
+   [latest verified GitHub Release](https://github.com/thedeverfankhajo-bot/Login-plugin/releases/latest).
+2. Place the PHAR in the server's `plugins/` directory.
+3. Start or restart PocketMine-MP.
+4. Confirm that the server log contains:
+   `RealErfanLogin enabled: form-only authentication.`
+5. Review the generated `plugin_data/RealErfanLogin/config.yml` before opening
+   the server to players.
+
+Do not install an unverified PHAR from an unofficial mirror. Compare its
+SHA-256 checksum with the checksum published alongside the GitHub Release.
+
+## Requirements and compatibility
 
 - PocketMine-MP API 5.
-- PHP runtime with the SQLite3 extension.
+- PHP runtime compatible with the installed PocketMine-MP 5 build.
+- PHP `SQLite3` extension.
 - PHP password hashing support.
+- PHP `Phar` extension is required only when building the PHAR yourself.
+
+The project CI currently validates against the PocketMine PHP 8.2 runtime
+distribution. Always use the PHP binary shipped/recommended for your exact
+PocketMine-MP build rather than substituting an unrelated system PHP binary.
 
 ## Configuration
 
@@ -47,50 +102,151 @@ authentication-timeout-seconds: 120
 default-language: english
 ```
 
-Values are bounded internally to prevent unsafe or unreasonable settings. `default-language` selects the initial language for new accounts (`english` or `finglish`); each player can change their own preference from the account form menu.
+| Setting | Default | Effective range / values | Description |
+|---|---:|---|---|
+| `max-login-attempts` | `5` | 3–20 | Failed password checks before an account lock is applied. |
+| `login-lock-seconds` | `300` | 10–86400 | Duration of the account lock after the threshold is reached. |
+| `authentication-timeout-seconds` | `120` | 30–900 | Time allowed to authenticate after joining. |
+| `default-language` | `english` | `english` or `finglish` | Initial language assigned to new accounts. Existing accounts keep their saved preference. |
 
-## Database and migration
+Values outside the documented bounds are clamped internally. Each player can
+change their language from the authenticated account menu.
 
-Account records are stored in:
+## Player flow
+
+1. A new player joins and receives the registration form.
+2. The player enters a password and confirms it.
+3. Password hashing runs asynchronously; successful registration creates the
+   account and opens the account menu.
+4. Returning players receive the login form. Failed attempts are counted and
+   may temporarily lock the account.
+5. Authenticated players can change their password, select their language, or
+   log out from the account menu.
+6. On logout, authentication is revoked immediately and the login form returns.
+
+Passwords must be between 10 and 72 bytes. Use a unique password that is not
+shared with another server or service.
+
+## Data, backup, and migration
+
+The account database is stored at:
 
 `plugin_data/RealErfanLogin/accounts.sqlite3`
 
-Back up this database before upgrades or server moves. SQLite is local to one server instance; it does not synchronize accounts across multiple servers.
+The database contains player UUID, last known player name, password hash,
+failed-login state, timestamps, and language preference. It is local to one
+PocketMine server instance; it is not a cross-server identity database.
 
-If a previous installation has `users.yml`, the matching legacy password hash is copied to SQLite when the player successfully logs in. Keep a backup of `users.yml` until all legacy accounts have migrated.
+### Backups
+- Stop PocketMine-MP before copying the SQLite database and its companion WAL
+  files, or use a SQLite-aware backup procedure.
+- Keep backups in a private location with access restricted to trusted
+  operators.
+- Test restoration on a staging server before relying on a backup.
+- Never attach account database files to public issues or support requests.
 
-## Password and security notes
+### Legacy migration
+If the plugin data folder contains `users.yml`, matching legacy password
+hashes are migrated to SQLite as players successfully log in. Keep a protected
+backup of `users.yml` until all expected accounts have migrated and the new
+database has been backed up. Do not delete the legacy file prematurely.
 
-- Passwords are never passed as command arguments because the plugin has no commands.
-- Passwords are stored as password hashes, never as plaintext.
-- SQL statements use bound parameters.
-- Login failures are rate-limited and lockout state survives restarts.
-- Unauthenticated players are restricted until they complete authentication.
-- Use strong, unique passwords and restrict filesystem access to the plugin data directory.
+### Server moves
+Move the database only while the server is stopped and preserve the original
+file as a backup. UUID identity depends on server authentication configuration;
+changing online/offline identity settings can change player UUIDs and prevent
+existing accounts from matching.
 
-**Bedrock form limitation:** the Bedrock CustomForm protocol does not provide a true password-masked input field. The password is not sent through chat or command arguments, but it may be visible in the form field on the player's device while being entered.
+## Security model and limitations
 
-**Identity note:** UUID authentication depends on the server's identity configuration. For online-mode servers, keep the server authentication configuration secure. Offline-mode servers cannot independently prove ownership of a Minecraft account; use a trusted network and protect access to the server.
+Security controls include asynchronous password CPU work, password hashes
+rather than plaintext storage, prepared SQL statements, persistent login
+lockouts, UUID account keys, per-player session state, and gameplay restrictions
+before authentication.
 
-GitHub Actions performs two separate automated checks:
+Important limitations that server owners must understand:
 
-- `tests/integration.php` runs deterministic multi-player scenario tests for registration, form cancellation, weak/mismatched passwords, async registration and login, failed-login lockout, password changes, reconnects, per-player language persistence/isolation, logout, quit cleanup, and unauthenticated gameplay restrictions. These tests use simulated Player objects and lightweight API/event stubs; they exercise the plugin callbacks and SQLite state but do not emulate a real Bedrock network client.
-- The runtime smoke test boots an actual PocketMine-MP API 5 server with the built PHAR installed and verifies that the plugin enables without startup exceptions.
+- **Password field visibility:** Bedrock CustomForm does not provide a true
+  masked password input. A password may be visible on the player's device while
+  typing. The plugin does not send passwords as chat messages or command
+  arguments, but this UI limitation remains.
+- **Offline mode:** Offline-mode servers cannot independently prove ownership
+  of a Minecraft account. Use a trusted network and protect server access.
+- **Local database:** SQLite does not synchronize accounts between multiple
+  server instances. A network-wide authentication service would require a
+  separately designed shared identity backend.
+- **Headless clients:** CI uses real RakNet/Bedrock protocol clients, but they
+  do not render the official Minecraft UI. Device-specific visual verification
+  remains a manual staging check.
+- **No certification claim:** Automated checks are not a penetration test,
+  independent security audit, or guarantee against compromise.
 
-The live network test starts two independent RakNet/Bedrock protocol clients (`bedrock-protocol`) against the PocketMine server. Both receive actual `ModalFormRequest` packets and submit registration, login and language-menu responses using `ModalFormResponse`; they disconnect/reconnect and verify password isolation plus per-player language persistence. This exercises real UDP/RakNet transport, Bedrock packet serialization, PocketMine sessions, plugin form handling, async password workers and SQLite rather than mocked Player objects.
+See [SECURITY.md](SECURITY.md) for vulnerability reporting and deployment
+security notes.
 
-**Scope boundary:** these are headless protocol clients, not the official Minecraft Bedrock application. CI verifies that valid Bedrock form packets are delivered and answered correctly, but it does not render pixels or verify visual layout on a physical phone, console or PC screen. That final visual check still requires an actual Bedrock game client or device automation. These checks are also not an independent security audit.
+## Quality assurance
 
-## Build
+The GitHub Actions workflow validates the product through multiple layers:
 
-Requires PHP CLI with the Phar and SQLite3 extensions:
+1. PHP syntax checks and a guard that password hashing/verification do not run
+   inside the main plugin class.
+2. Deterministic multi-player integration scenarios in
+   `tests/integration.php`, using simulated Player objects and SQLite.
+3. Form-only manifest validation and PHAR content verification.
+4. A real PocketMine-MP API 5 server boot with the built PHAR installed.
+5. Two independent `bedrock-protocol` clients that connect over RakNet/UDP,
+   receive actual form request packets, submit registration/login/language
+   responses, reconnect, and verify password isolation and per-player
+   language persistence.
+
+The integration harness and wire-protocol tests complement each other; neither
+renders or inspects the official Bedrock application's visual layout.
+
+## Build from source
+
+Use the PHP CLI binary compatible with PocketMine-MP 5 and ensure `Phar` is
+enabled:
 
 ```bash
 php -d phar.readonly=0 tools/build-phar.php
+sha256sum build/RealErfanLogin.phar
 ```
 
-The output is `build/RealErfanLogin.phar`. GitHub Actions lints PHP, checks required extensions, builds and verifies the PHAR on pushes to `main` and manual dispatches. Version tags attach the PHAR to a GitHub Release.
+The build script reads the plugin version from `plugin.yml`, validates the
+form-only manifest, and packages only the runtime manifest, source, resources,
+and license notice. Generated PHAR files are intentionally excluded from Git.
 
-## Language
+## Releases and versioning
 
-All player-facing messages and form labels are written in English and Finglish. No Persian-script text is used.
+- `main` is the development and integration branch.
+- Every push to `main` runs validation and creates a downloadable CI artifact.
+- A release is published only from a version tag in the form `vX.Y.Z`.
+- The tag must match the `version` field in `plugin.yml`.
+- Each release contains the PHAR and its SHA-256 checksum.
+- Versions follow Semantic Versioning. Breaking behavior or database migration
+  changes must be documented in CHANGELOG.
+
+See [CHANGELOG.md](CHANGELOG.md) for notable changes and
+[CONTRIBUTING.md](CONTRIBUTING.md) for development standards.
+
+## Licensing and commercial use
+
+RealErfanLogin is proprietary software. Public source visibility does not grant
+permission to redistribute, sublicense, resell, bundle, or use the plugin as
+part of a commercial service. Commercial deployment, redistribution, or
+integration requires a separate written license from the copyright holder.
+
+See [LICENSE](LICENSE) and [SUPPORT.md](SUPPORT.md). This repository does not
+currently promise a paid support SLA, hosting service, or enterprise warranty.
+The licensing text is a project notice and is not legal advice.
+
+## Support
+
+- Bug reports and feature requests:
+  https://github.com/thedeverfankhajo-bot/Login-plugin/issues
+- Security disclosures: follow [SECURITY.md](SECURITY.md).
+- Support boundaries and commercial enquiries: [SUPPORT.md](SUPPORT.md).
+
+When requesting help, provide plugin version, PocketMine-MP build, PHP version,
+and sanitized logs. Never share passwords, password hashes, UUID lists, tokens,
+or the live SQLite database.
