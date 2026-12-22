@@ -77,7 +77,9 @@ GitHub Actions performs two separate automated checks:
 - `tests/integration.php` runs deterministic multi-player scenario tests for registration, form cancellation, weak/mismatched passwords, async registration and login, failed-login lockout, password changes, reconnects, per-player language persistence/isolation, logout, quit cleanup, and unauthenticated gameplay restrictions. These tests use simulated Player objects and lightweight API/event stubs; they exercise the plugin callbacks and SQLite state but do not emulate a real Bedrock network client.
 - The runtime smoke test boots an actual PocketMine-MP API 5 server with the built PHAR installed and verifies that the plugin enables without startup exceptions.
 
-Together these checks cover the plugin's main authentication flows and API 5 loading. They are not a substitute for testing the forms with real Bedrock clients on a staging server or an independent security audit.
+The live network test starts two independent RakNet/Bedrock protocol clients (`bedrock-protocol`) against the PocketMine server. Both receive actual `ModalFormRequest` packets and submit registration, login and language-menu responses using `ModalFormResponse`; they disconnect/reconnect and verify password isolation plus per-player language persistence. This exercises real UDP/RakNet transport, Bedrock packet serialization, PocketMine sessions, plugin form handling, async password workers and SQLite rather than mocked Player objects.
+
+**Scope boundary:** these are headless protocol clients, not the official Minecraft Bedrock application. CI verifies that valid Bedrock form packets are delivered and answered correctly, but it does not render pixels or verify visual layout on a physical phone, console or PC screen. That final visual check still requires an actual Bedrock game client or device automation. These checks are also not an independent security audit.
 
 ## Build
 
