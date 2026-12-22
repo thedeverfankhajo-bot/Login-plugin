@@ -1,6 +1,10 @@
-# RealErfanLogin 4.0.0
+# RealErfanLogin 4.2.0
 # Form-only authentication. No commands are registered.
+# Failed password checks before an account lock is applied (3-20).
 max-login-attempts: 5
+# Lock duration in seconds (10-86400).
 login-lock-seconds: 300
+# Maximum time allowed for authentication after joining (30-900).
 authentication-timeout-seconds: 120
+# Initial language for new accounts: english or finglish.
 default-language: english
