@@ -14,6 +14,11 @@ if(!extension_loaded("phar")){
     fwrite(STDERR, "PHP Phar extension is required.\n");
     exit(1);
 }
+$manifest = file_get_contents($pluginYml);
+if(!is_string($manifest) || preg_match('/^commands:/m', $manifest) === 1){
+    fwrite(STDERR, "The form-only plugin must not declare commands.\n");
+    exit(1);
+}
 @mkdir(dirname($output), 0777, true);
 if(file_exists($output)) unlink($output);
 $phar = new Phar($output);
@@ -33,6 +38,6 @@ foreach($iterator as $file){
     if(in_array($relative, ["composer.json", "composer.lock", ".gitignore"], true)) continue;
     $phar->addFile($path, $relative);
 }
-$phar->setMetadata(["name" => "RealErfanLogin", "version" => "3.0.0", "api" => "5.0.0"]);
+$phar->setMetadata(["name" => "RealErfanLogin", "version" => "4.0.0", "api" => "5.0.0"]);
 $phar->stopBuffering();
 echo "Built " . $output . PHP_EOL;
