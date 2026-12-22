@@ -182,7 +182,8 @@ Important limitations that server owners must understand:
   independent security audit, or guarantee against compromise.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and deployment
-security notes.
+security notes, and [PRIVACY.md](PRIVACY.md) for the local data inventory and
+retention boundary.
 
 ## Quality assurance
 
@@ -236,8 +237,9 @@ permission to redistribute, sublicense, resell, bundle, or use the plugin as
 part of a commercial service. Commercial deployment, redistribution, or
 integration requires a separate written license from the copyright holder.
 
-See [LICENSE](LICENSE) and [SUPPORT.md](SUPPORT.md). This repository does not
-currently promise a paid support SLA, hosting service, or enterprise warranty.
+See [LICENSE](LICENSE), [SUPPORT.md](SUPPORT.md), and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). This repository does not currently
+promise a paid support SLA, hosting service, or enterprise warranty.
 The licensing text is a project notice and is not legal advice.
 
 ## Support
