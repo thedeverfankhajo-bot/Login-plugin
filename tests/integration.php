@@ -7,6 +7,13 @@ declare(strict_types=1);
  * runtime smoke test still boots the real PocketMine-MP server and PHAR.
  */
 
+namespace pocketmine\entity\projectile {
+    class Projectile{
+        public function __construct(private mixed $owner){}
+        public function getOwningEntity() : mixed{ return $this->owner; }
+    }
+}
+
 namespace pocketmine\player {
     final class TestUuid{
         public function __construct(private string $bytes){}
@@ -103,6 +110,21 @@ namespace pocketmine\event\entity {
     }
 }
 
+namespace pocketmine\event\entity {
+    class EntityDamageByEntityEvent extends EntityDamageEvent{
+        public function __construct(private mixed $damager, mixed $entity){ parent::__construct($entity); }
+        public function getDamager() : mixed{ return $this->damager; }
+    }
+    class EntityItemPickupEvent extends EntityDamageEvent{}
+    class ProjectileLaunchEvent{
+        private bool $cancelled = false;
+        public function __construct(private \pocketmine\entity\projectile\Projectile $entity){}
+        public function getEntity() : \pocketmine\entity\projectile\Projectile{ return $this->entity; }
+        public function cancel() : void{ $this->cancelled = true; }
+        public function isCancelled() : bool{ return $this->cancelled; }
+    }
+}
+
 namespace pocketmine\event\inventory {
     class InventoryTransactionEvent{
         private bool $cancelled = false;
@@ -167,9 +189,18 @@ namespace pocketmine\event\server {
 namespace {
     use pocketmine\event\block\BlockBreakEvent;
     use pocketmine\event\block\BlockPlaceEvent;
+    use pocketmine\entity\projectile\Projectile;
+    use pocketmine\event\entity\EntityDamageByEntityEvent;
     use pocketmine\event\entity\EntityDamageEvent;
+    use pocketmine\event\entity\EntityItemPickupEvent;
+    use pocketmine\event\entity\ProjectileLaunchEvent;
     use pocketmine\event\inventory\InventoryTransactionEvent;
+    use pocketmine\event\player\PlayerBlockPickEvent;
+    use pocketmine\event\player\PlayerBucketEvent;
     use pocketmine\event\player\PlayerChatEvent;
+    use pocketmine\event\player\PlayerEntityInteractEvent;
+    use pocketmine\event\player\PlayerItemUseEvent;
+    use pocketmine\event\player\PlayerToggleFlightEvent;
     use pocketmine\event\player\PlayerDropItemEvent;
     use pocketmine\event\player\PlayerInteractEvent;
     use pocketmine\event\player\PlayerItemConsumeEvent;
