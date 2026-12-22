@@ -266,6 +266,12 @@ namespace {
     // Independent registrations and async hash completion.
     $plugin->onJoin(new PlayerJoinEvent($alice));
     check($alice->latestForm()->jsonSerialize()["type"] === "custom_form", "new player receives registration form");
+    $alice->latestForm()->handleResponse($alice, null);
+    check(callPrivate($plugin, "isAuthenticated", [$alice]) === false && count($server->pool->tasks) === 0, "closing registration form does not authenticate the player");
+    $alice->latestForm()->handleResponse($alice, [null, "short", "short"]);
+    check(count($server->pool->tasks) === 0, "weak registration password is rejected before hashing");
+    $alice->latestForm()->handleResponse($alice, [null, "Alice-Strong-Password-1", "Different-Strong-Password-1"]);
+    check(count($server->pool->tasks) === 0, "mismatched registration confirmation is rejected");
     $alice->latestForm()->handleResponse($alice, [null, "Alice-Strong-Password-1", "Alice-Strong-Password-1"]);
     check(count($server->pool->tasks) === 1, "registration is submitted to async worker");
     $server->pool->runAll();
@@ -308,14 +314,27 @@ namespace {
     check(getPrivate($plugin, "playerLanguages")[$alice->getUniqueId()->toString()] === "finglish", "saved Finglish preference is restored after login");
 
     // Password changes verify the old password asynchronously and store only the new hash.
+    $oldBobHash = (string) accountRow($db, $bob)["password_hash"];
     callPrivate($plugin, "showMenu", [$bob]);
     $bob->latestForm()->handleResponse($bob, 0);
+    $bob->latestForm()->handleResponse($bob, [null, "Wrong-Current-Password", "Bob-New-Strong-Password-3"]);
+    $server->pool->runAll();
+    check(hash_equals($oldBobHash, (string) accountRow($db, $bob)["password_hash"]), "incorrect current password cannot change the account password");
     $bob->latestForm()->handleResponse($bob, [null, "Bob-Strong-Password-2", "Bob-New-Strong-Password-3"]);
     check(count($server->pool->tasks) === 1, "password change is queued for async verification and hashing");
     $server->pool->runAll();
     $bobHash = (string) accountRow($db, $bob)["password_hash"];
     check(password_verify("Bob-New-Strong-Password-3", $bobHash), "password change stores the new password hash");
     check(!password_verify("Bob-Strong-Password-2", $bobHash), "password change invalidates the previous password");
+    callPrivate($plugin, "showMenu", [$bob]);
+    $bob->latestForm()->handleResponse($bob, 1);
+    $plugin->onJoin(new PlayerJoinEvent($bob));
+    $bob->latestForm()->handleResponse($bob, [null, "Bob-Strong-Password-2"]);
+    $server->pool->runAll();
+    check(callPrivate($plugin, "isAuthenticated", [$bob]) === false, "old password is rejected after password change");
+    $bob->latestForm()->handleResponse($bob, [null, "Bob-New-Strong-Password-3"]);
+    $server->pool->runAll();
+    check(callPrivate($plugin, "isAuthenticated", [$bob]) === true, "new password logs the player in after reconnect");
 
     // Independent players remain isolated: Alice's preference and account state do not affect Bob.
     check(accountRow($db, $alice)["language"] === "finglish", "Alice's Finglish setting remains unchanged by Bob");
@@ -326,6 +345,9 @@ namespace {
     $charlie = new Player("Charlie", "charlie-uuid");
     $server->add($charlie);
     $plugin->onJoin(new PlayerJoinEvent($charlie));
+    callPrivate($plugin, "showLanguageForm", [$charlie]);
+    $charlie->latestForm()->handleResponse($charlie, 1);
+    check(!isset(getPrivate($plugin, "playerLanguages")[$charlie->getUniqueId()->toString()]), "unauthenticated player cannot alter language preference");
     $command = new CommandEvent($charlie);
     $plugin->onCommandEvent($command);
     check($command->isCancelled(), "unauthenticated player commands are cancelled");
@@ -334,7 +356,7 @@ namespace {
     $plugin->onChat($chat);
     check($chat->isCancelled(), "unauthenticated chat is cancelled");
 
-    $inventory = new InventoryTransactionEvent(new TestTransaction([new TestInventory([$charlie])]));
+    $inventory = new InventoryTransactionEvent(new TestTransaction([new TestInventory([$bob]), new TestInventory([$charlie])]));
     $plugin->onInventoryTransaction($inventory);
     check($inventory->isCancelled(), "inventory transactions are cancelled for unauthenticated viewers");
 
