@@ -27,10 +27,10 @@ $manifest = file_get_contents($manifestPath);
 if(!is_string($manifest)){
     failBuild("Unable to read plugin.yml.");
 }
-if(preg_match('/^commands\\s*:/m', $manifest) === 1){
+if(preg_match('/^commands\s*:/m', $manifest) === 1){
     failBuild("The form-only plugin must not declare commands.");
 }
-if(!preg_match('/^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$/m', $manifest, $versionMatch)){
+if(!preg_match('/^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$/m', $manifest, $versionMatch)){
     failBuild("plugin.yml must contain a semantic version.");
 }
 $version = $versionMatch[1];
