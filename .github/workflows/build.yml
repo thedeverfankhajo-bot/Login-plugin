@@ -35,7 +35,7 @@ jobs:
         run: php -d phar.readonly=0 tools/build-phar.php
       - name: Verify PHAR archive
         run: |
-          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } $meta = $p->getMetadata(); if (($meta["version"] ?? "") !== "2.0.0") { fwrite(STDERR, "Unexpected PHAR metadata version" . PHP_EOL); exit(1); } echo "PHAR structure OK" . PHP_EOL;'
+          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } $meta = $p->getMetadata(); if (($meta["version"] ?? "") !== "3.0.0") { fwrite(STDERR, "Unexpected PHAR metadata version" . PHP_EOL); exit(1); } echo "PHAR structure OK" . PHP_EOL;'
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
