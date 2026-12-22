@@ -34,6 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           PHP_BINARY_PATH="$(find ./bin -type f -name php -perm -u+x -print -quit)"
+          PHP_BINARY_PATH="$(realpath "$PHP_BINARY_PATH")"
           test -n "$PHP_BINARY_PATH"
           "$PHP_BINARY_PATH" -v
           echo "PHP_BINARY_PATH=$PHP_BINARY_PATH" >> "$GITHUB_ENV"
