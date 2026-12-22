@@ -72,7 +72,12 @@ If a previous installation has `users.yml`, the matching legacy password hash is
 
 **Identity note:** UUID authentication depends on the server's identity configuration. For online-mode servers, keep the server authentication configuration secure. Offline-mode servers cannot independently prove ownership of a Minecraft account; use a trusted network and protect access to the server.
 
-GitHub Actions uses the official PocketMine-MP PHP binary distribution to boot an API 5 server and verify that the plugin loads. This smoke test verifies startup and plugin enablement; it is not a full multiplayer security audit.
+GitHub Actions performs two separate automated checks:
+
+- `tests/integration.php` runs deterministic multi-player scenario tests for registration, form cancellation, weak/mismatched passwords, async registration and login, failed-login lockout, password changes, reconnects, per-player language persistence/isolation, logout, quit cleanup, and unauthenticated gameplay restrictions. These tests use simulated Player objects and lightweight API/event stubs; they exercise the plugin callbacks and SQLite state but do not emulate a real Bedrock network client.
+- The runtime smoke test boots an actual PocketMine-MP API 5 server with the built PHAR installed and verifies that the plugin enables without startup exceptions.
+
+Together these checks cover the plugin's main authentication flows and API 5 loading. They are not a substitute for testing the forms with real Bedrock clients on a staging server or an independent security audit.
 
 ## Build
 
