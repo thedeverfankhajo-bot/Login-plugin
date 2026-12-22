@@ -101,7 +101,7 @@ jobs:
           cleanup() {
             kill "$SERVER_PID" 2>/dev/null || true
             wait "$SERVER_PID" 2>/dev/null || true
-            cat smoke/server.log
+            cat "$GITHUB_WORKSPACE/smoke/server.log"
           }
           trap cleanup EXIT
           ready=0
