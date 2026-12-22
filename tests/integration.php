@@ -171,6 +171,7 @@ namespace {
     use pocketmine\event\player\PlayerJoinEvent;
     use pocketmine\event\player\PlayerMoveEvent;
     use pocketmine\event\player\PlayerQuitEvent;
+    use pocketmine\event\player\TestPosition;
     use pocketmine\event\server\CommandEvent;
     use pocketmine\player\Player;
     use pocketmine\plugin\PluginBase;
@@ -361,7 +362,7 @@ namespace {
     $plugin->onDamage($damage);
     check($damage->isCancelled(), "unauthenticated players cannot take damage");
 
-    $move = new PlayerMoveEvent($charlie, new \\pocketmine\event\player\TestPosition(0, 64, 0), new \\pocketmine\event\player\TestPosition(1, 64, 0));
+    $move = new PlayerMoveEvent($charlie, new TestPosition(0, 64, 0), new TestPosition(1, 64, 0));
     $plugin->onMove($move);
     check($move->isCancelled(), "unauthenticated players cannot move");
 
