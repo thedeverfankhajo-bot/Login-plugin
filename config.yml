@@ -1,4 +1,5 @@
-# RealErfanLogin configuration
+# RealErfanLogin 4.0.0
+# Form-only authentication. No commands are registered.
 max-login-attempts: 5
-login-lock-seconds: 60
+login-lock-seconds: 300
 authentication-timeout-seconds: 120
