@@ -122,6 +122,11 @@ namespace pocketmine\event\player {
         public function isCancelled() : bool{ return $this->cancelled; }
     }
     class PlayerDropItemEvent extends PlayerChatEvent{}
+    class PlayerItemUseEvent extends PlayerChatEvent{}
+    class PlayerBucketEvent extends PlayerChatEvent{}
+    class PlayerEntityInteractEvent extends PlayerChatEvent{}
+    class PlayerBlockPickEvent extends PlayerChatEvent{}
+    class PlayerToggleFlightEvent extends PlayerChatEvent{}
     class PlayerInteractEvent extends PlayerChatEvent{}
     class PlayerItemConsumeEvent extends PlayerChatEvent{}
     class PlayerJoinEvent{
@@ -381,6 +386,43 @@ namespace {
     $consume = new PlayerItemConsumeEvent($charlie);
     $plugin->onConsume($consume);
     check($consume->isCancelled(), "item consumption is cancelled");
+
+    $itemUse = new PlayerItemUseEvent($charlie);
+    $plugin->onItemUse($itemUse);
+    check($itemUse->isCancelled(), "held-item use is cancelled");
+
+    $bucket = new PlayerBucketEvent($charlie);
+    $plugin->onBucket($bucket);
+    check($bucket->isCancelled(), "bucket filling and emptying are cancelled");
+
+    $entityInteract = new PlayerEntityInteractEvent($charlie);
+    $plugin->onEntityInteract($entityInteract);
+    check($entityInteract->isCancelled(), "entity interactions are cancelled");
+
+    $blockPick = new PlayerBlockPickEvent($charlie);
+    $plugin->onBlockPick($blockPick);
+    check($blockPick->isCancelled(), "creative block-picking is cancelled");
+
+    $flight = new PlayerToggleFlightEvent($charlie);
+    $plugin->onToggleFlight($flight);
+    check($flight->isCancelled(), "flight toggling is cancelled");
+
+    $pickup = new EntityItemPickupEvent($charlie);
+    $plugin->onItemPickup($pickup);
+    check($pickup->isCancelled(), "item pickup is cancelled");
+
+    $melee = new EntityDamageByEntityEvent($charlie, $bob);
+    $plugin->onDamageByEntity($melee);
+    check($melee->isCancelled(), "unauthenticated players cannot damage other entities");
+
+    $projectile = new Projectile($charlie);
+    $launch = new ProjectileLaunchEvent($projectile);
+    $plugin->onProjectileLaunch($launch);
+    check($launch->isCancelled(), "unauthenticated players cannot launch projectiles");
+
+    $projectileDamage = new EntityDamageByEntityEvent($projectile, $bob);
+    $plugin->onDamageByEntity($projectileDamage);
+    check($projectileDamage->isCancelled(), "projectiles owned by unauthenticated players cannot deal damage");
 
     $damage = new EntityDamageEvent($charlie);
     $plugin->onDamage($damage);
