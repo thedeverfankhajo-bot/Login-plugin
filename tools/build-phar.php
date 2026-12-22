@@ -34,7 +34,7 @@ foreach($iterator as $file){
     if(!$file->isFile()) continue;
     $path = $file->getPathname();
     $relative = substr($path, strlen($root) + 1);
-    if(str_starts_with($relative, ".git/") || str_starts_with($relative, ".github/") || str_starts_with($relative, "build/") || str_starts_with($relative, "tools/")) continue;
+    if(str_starts_with($relative, ".git/") || str_starts_with($relative, ".github/") || str_starts_with($relative, "build/") || str_starts_with($relative, "tools/") || str_starts_with($relative, "bin/") || str_starts_with($relative, "smoke/") || str_starts_with($relative, "tests/")) continue;
     if(in_array($relative, ["composer.json", "composer.lock", ".gitignore"], true)) continue;
     $phar->addFile($path, $relative);
 }
