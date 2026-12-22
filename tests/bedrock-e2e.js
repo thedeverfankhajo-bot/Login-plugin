@@ -51,7 +51,6 @@ function createPlayer(username) {
     port: PORT,
     username,
     offline: true,
-    raknetBackend: 'jsp-raknet',
     connectTimeout: 25000,
     conLog: null
   });
