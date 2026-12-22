@@ -33,6 +33,6 @@ foreach($iterator as $file){
     if(in_array($relative, ["composer.json", "composer.lock", ".gitignore"], true)) continue;
     $phar->addFile($path, $relative);
 }
-$phar->setMetadata(["name" => "RealErfanLogin", "version" => "2.0.0", "api" => "5.0.0"]);
+$phar->setMetadata(["name" => "RealErfanLogin", "version" => "3.0.0", "api" => "5.0.0"]);
 $phar->stopBuffering();
 echo "Built " . $output . PHP_EOL;
