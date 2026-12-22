@@ -53,10 +53,12 @@ third-party account service.
 - Player-specific state and language cache keyed by UUID.
 
 ### Pre-authentication restrictions
-Until authentication succeeds, the plugin blocks player commands, chat,
-movement, interaction, inventory transactions, block breaking and placement,
-item dropping and consumption, and player damage. Inventory transaction
-cancellation covers inventory moves, splits, drags, and creative actions.
+Until authentication succeeds, the plugin blocks player commands and chat,
+movement, block/entity interactions, item use and pickup, bucket actions,
+inventory transactions, block breaking and placement, creative block picking,
+flight toggles, projectile launch and damage, item dropping and consumption,
+and incoming damage. Inventory transaction cancellation covers inventory
+moves, splits, drags, and creative inventory actions.
 
 ### Operational behavior
 - Configurable authentication timeout.
