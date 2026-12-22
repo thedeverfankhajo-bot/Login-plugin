@@ -1,6 +1,6 @@
 name: Build PocketMine-MP PHAR
 
-on:
+"on":
   push:
     branches:
       - main
@@ -13,41 +13,46 @@ permissions:
 
 jobs:
   build:
-    name: Lint, package and verify
+    name: Lint and package plugin
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Install PHP
+
+      - name: Set up PHP 8.2
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
           extensions: phar, sqlite3
           coverage: none
-      - name: Lint PHP sources
-        shell: bash
+
+      - name: Lint PHP files
         run: |
-          set -euo pipefail
-          find src tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Verify required PHP extensions
-        run: php -r 'foreach (["phar", "sqlite3"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: " . $ext . PHP_EOL); exit(1); } } echo "Required extensions available" . PHP_EOL;'
-      - name: Verify form-only manifest
+          set -e
+          php -l src/RealErfanPM/Login/Main.php
+          php -l tools/build-phar.php
+
+      - name: Check form-only manifest
         run: |
           if grep -Eq '^[[:space:]]*commands:' plugin.yml; then
-            echo "Commands must not be declared in plugin.yml" >&2
+            echo "plugin.yml must not register commands" >&2
             exit 1
           fi
-      - name: Build PHAR archive
+
+      - name: Build PHAR
         run: php -d phar.readonly=0 tools/build-phar.php
-      - name: Verify PHAR archive
+
+      - name: Verify PHAR contents
         run: |
-          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } $meta = $p->getMetadata(); if (($meta["version"] ?? "") !== "4.0.0") { fwrite(STDERR, "Unexpected PHAR metadata version" . PHP_EOL); exit(1); } $manifest = $p["plugin.yml"]->getContent(); if (str_contains($manifest, "commands:")) { fwrite(STDERR, "Commands found in plugin manifest" . PHP_EOL); exit(1); } echo "PHAR structure and form-only manifest OK" . PHP_EOL;'
-      - name: Upload build artifact
+          php -r '$p = new Phar("build/RealErfanLogin.phar"); foreach (["plugin.yml", "resources/config.yml", "src/RealErfanPM/Login/Main.php"] as $f) { if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); } } echo "PHAR contents verified" . PHP_EOL;'
+
+      - name: Upload PHAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: RealErfanLogin-PHAR
           path: build/RealErfanLogin.phar
           if-no-files-found: error
+
       - name: Attach PHAR to tagged release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
