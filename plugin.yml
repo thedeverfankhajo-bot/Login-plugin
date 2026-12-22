@@ -1,0 +1,18 @@
+name: RealErfanLogin
+main: RealErfanPM\\Login\\Main
+version: 1.0.0
+api: 5.0.0
+author: RealErfanPM
+description: Simple password login system for PocketMine-MP API 5
+commands:
+  register:
+    description: Register a password
+    usage: "/register <password> <confirm-password>"
+    aliases: [reg]
+  login:
+    description: Log in to your account
+    usage: "/login <password>"
+    aliases: [l]
+permissions:
+  realerfanlogin.command:
+    default: true
