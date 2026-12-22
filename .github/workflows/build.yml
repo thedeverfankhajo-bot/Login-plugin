@@ -71,7 +71,8 @@ jobs:
           fi
 
       - name: Run deterministic authentication scenarios
-        run: "$PHP_BINARY_PATH" tests/integration.php
+        run: |
+          "$PHP_BINARY_PATH" tests/integration.php
 
       - name: Validate form-only plugin manifest
         shell: bash
@@ -86,7 +87,8 @@ jobs:
           grep -Fqx 'main: RealErfanPM\Login\Main' plugin.yml
 
       - name: Build PHAR
-        run: "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
+        run: |
+          "$PHP_BINARY_PATH" -d phar.readonly=0 tools/build-phar.php
 
       - name: Verify PHAR contents and metadata
         shell: bash
