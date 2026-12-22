@@ -7,7 +7,7 @@ Notable user-facing changes are recorded here. Version numbers follow
 
 ### Repository and release engineering
 - Added a clear proprietary license notice and commercial-use boundary.
-- Added security disclosure, contribution, support, and release documentation.
+- Added security disclosure, contribution, support, privacy, and release documentation.
 - Added issue templates, pull request guidance, editor settings, and dependency
   update automation.
 - Separated continuous validation from tag-based release publication.
