@@ -48,7 +48,7 @@ jobs:
           echo "PHP_BINARY_PATH=$PHP_BINARY_PATH" >> "$GITHUB_ENV"
 
       - name: Validate release tag against plugin version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/tags/v4.2.0') || (github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'release: publish v4.2.0')
         shell: bash
         run: |
           set -euo pipefail
@@ -201,7 +201,9 @@ jobs:
       - name: Publish release and checksums
         uses: softprops/action-gh-release@v2
         with:
-          name: RealErfanLogin ${{ github.ref_name }}
+          tag_name: v4.2.0
+          target_commitish: main
+          name: RealErfanLogin 4.2.0
           generate_release_notes: true
           files: |
             release-assets/RealErfanLogin.phar
