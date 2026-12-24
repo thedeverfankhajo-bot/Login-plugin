@@ -35,6 +35,7 @@ use SQLite3;
 use Throwable;
 
 require_once __DIR__ . "/PasswordTask.php";
+require_once __DIR__ . "/SecurityStore.php";
 
 final class AuthForm implements Form{
     private Closure $callback;
@@ -112,6 +113,7 @@ final class LanguageForm implements Form{
 
 final class Main extends PluginBase implements Listener{
     private SQLite3 $db;
+    private SecurityStore $security;
     private Config $legacyUsers;
     /** @var array<string, true> */
     private array $authenticated = [];
@@ -147,6 +149,13 @@ final class Main extends PluginBase implements Listener{
         $this->db->busyTimeout(5000);
         $this->db->exec("PRAGMA journal_mode=WAL");
         $this->db->exec("PRAGMA foreign_keys=ON");
+        $this->security = new SecurityStore(
+            $this->db,
+            $this->getDataFolder() . "security.key",
+            max(3, min(100, (int) $cfg->get("ip-max-login-attempts", 12))),
+            max(30, min(86400, (int) $cfg->get("ip-login-window-seconds", 900))),
+            max(10, min(86400, (int) $cfg->get("ip-login-lock-seconds", 600)))
+        );
         $this->db->exec(
             "CREATE TABLE IF NOT EXISTS accounts (" .
             "uuid TEXT PRIMARY KEY NOT NULL," .
@@ -281,6 +290,7 @@ final class Main extends PluginBase implements Listener{
                     return;
                 }
                 $this->insertAccount($player, $result["hash"]);
+                $this->security->audit($uuid, "account_registered");
                 $this->markAuthenticated($player);
                 $player->sendMessage($this->text($player, "Account created successfully.", "Hesab ba movafaghiat sakhte shod."));
                 $this->showMenu($player);
@@ -291,6 +301,8 @@ final class Main extends PluginBase implements Listener{
                 $row = $this->account($uuid);
                 if($row === null) return;
                 if(empty($result["verified"])){
+                    $this->security->recordIpFailure($player->getNetworkSession()->getIp());
+                    $this->security->audit($uuid, "login_failed");
                     $attempts = (int) $row["failed_attempts"] + 1;
                     $newLock = $attempts >= $this->maxAttempts ? time() + $this->lockSeconds : 0;
                     if($newLock > 0) $attempts = 0;
@@ -311,6 +323,8 @@ final class Main extends PluginBase implements Listener{
                 $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
                 $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
                 $stmt->execute()->finalize();
+                $this->security->clearIpFailures($player->getNetworkSession()->getIp());
+                $this->security->audit($uuid, "login_success");
                 $lang = (string) ($row["language"] ?? $this->defaultLanguage);
                 $this->playerLanguages[$uuid] = in_array($lang, ["english", "finglish"], true) ? $lang : $this->defaultLanguage;
                 $this->markAuthenticated($player);
@@ -335,6 +349,7 @@ final class Main extends PluginBase implements Listener{
                 }
                 if(!isset($result["hash"]) || !is_string($result["hash"])) throw new \RuntimeException("Password worker returned no hash.");
                 $this->updatePasswordHash($player, $result["hash"]);
+                $this->security->audit($uuid, "password_changed");
                 $player->sendMessage($this->text($player, "Password updated.", "Ramz ba movafaghiat taghir kard."));
                 $this->showMenu($player);
             }
@@ -461,6 +476,11 @@ final class Main extends PluginBase implements Listener{
     private function authenticate(Player $player, string $password) : void{
         $uuid = $this->key($player);
         try{
+            if($this->security->isIpLocked($player->getNetworkSession()->getIp())){
+                $player->sendMessage($this->text($player, "Too many login attempts from this network. Try again later.", "Tedad-e talash az in network ziad ast. Baad dobare emtehan konid."));
+                $this->showLoginForm($player);
+                return;
+            }
             $row = $this->account($uuid);
             $oldHash = $this->legacyUsers->get($this->legacyKey($player));
             $legacy = is_string($oldHash) && $oldHash !== "";

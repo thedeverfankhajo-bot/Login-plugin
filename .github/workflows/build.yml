@@ -64,6 +64,7 @@ jobs:
           set -euo pipefail
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/Main.php
           "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/PasswordTask.php
+          "$PHP_BINARY_PATH" -l src/RealErfanPM/Login/SecurityStore.php
           "$PHP_BINARY_PATH" -l tools/build-phar.php
           "$PHP_BINARY_PATH" -l tests/integration.php
           if grep -Eq 'password_(hash|verify)\(' src/RealErfanPM/Login/Main.php; then
@@ -97,7 +98,7 @@ jobs:
           set -euo pipefail
           "$PHP_BINARY_PATH" -r '
             $p = new Phar("build/RealErfanLogin.phar");
-            foreach (["plugin.yml", "LICENSE", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php"] as $f) {
+            foreach (["plugin.yml", "LICENSE", "resources/config.yml", "src/RealErfanPM/Login/Main.php", "src/RealErfanPM/Login/PasswordTask.php", "src/RealErfanPM/Login/SecurityStore.php"] as $f) {
               if (!$p->offsetExists($f)) { fwrite(STDERR, "Missing " . $f . PHP_EOL); exit(1); }
             }
             foreach (["tests/integration.php", ".github/workflows/build.yml", "README.md"] as $f) {
