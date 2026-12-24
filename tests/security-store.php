@@ -14,7 +14,7 @@ if(!mkdir($directory, 0700, true)) throw new RuntimeException("Unable to create 
 try{
     $db = new SQLite3($directory . "/test.sqlite3");
     $db->exec("CREATE TABLE accounts(uuid TEXT PRIMARY KEY)");
-    $store = new SecurityStore($db, $directory . "/security.key", 3, 900, 600);
+    $store = new \\RealErfanPM\\Login\\SecurityStore($db, $directory . "/security.key", 3, 900, 600);
     $ip = "192.0.2.10";
     securityCheck(!$store->isIpLocked($ip), "new IP must not be locked");
     $store->recordIpFailure($ip);
