@@ -28,7 +28,9 @@ security certification or a substitute for a professional review.
 | Password database disclosure | Password hashing; no plaintext password storage | Weak passwords can still be guessed offline after database theft. |
 | Main-thread stalls during password work | Hash and verify in async workers | Worker saturation can still increase login latency. |
 | SQL injection | Prepared statements and bound parameters | Future SQL changes must preserve this rule. |
-| Online password guessing | Persistent per-account failed-attempt lockout | Distributed attacks and account-lockout abuse remain possible. |
+| Online password guessing | Persistent per-account and per-IP failed-attempt lockouts with configurable windows | Distributed attacks, shared-NAT collateral lockouts, and account-lockout abuse remain possible. |
+| IP address exposure in auth telemetry | IP addresses are HMAC-SHA-256 keyed with a local random secret before persistence | The local secret must be protected and backed up; rotating it resets IP rate-limit identity. |
+| Sensitive authentication data in audit logs | Allow-listed event names and timestamps only; no passwords, hashes, raw IPs, or form payloads | Account UUIDs remain personal data and the SQLite file must remain access-controlled. |
 | Unauthenticated gameplay | Command/chat/movement, inventory, item use/pickup/drop/consume, block/entity interaction, buckets, flight, projectile launch, and incoming/outgoing damage are cancelled before auth | Every new gameplay-affecting event added by PMMP/plugins must be reviewed. |
 | Cross-player state leakage | UUID-keyed authentication, pending-task, and language state | Regressions require multi-player tests. |
 | Stale async completion | Per-operation random token and online-player lookup | Shutdown behavior still depends on PocketMine task lifecycle. |
@@ -42,6 +44,8 @@ security certification or a substitute for a professional review.
 - Argon2id is selected when available; `PASSWORD_DEFAULT` is the fallback.
 - Hash upgrades happen after a successful verification.
 - Do not add password values to logs, exception messages, metrics, or analytics.
+- The IP throttling key is stored as `security.key` in the plugin data folder; restrict it like the account database.
+- Audit events are limited to registration, login success/failure, and password changes. Keep database access restricted because account UUIDs are recorded.
 
 Bedrock CustomForm does not expose a secure masked password widget. Players
 must be warned that the text may be visible while typing.
