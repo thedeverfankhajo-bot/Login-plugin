@@ -3,8 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . "/../src/RealErfanPM/Login/SecurityStore.php";
 
-use RealErfanPM\Login\SecurityStore;
-
 function securityCheck(bool $condition, string $message) : void{
     if(!$condition) throw new RuntimeException($message);
 }
@@ -14,7 +12,7 @@ if(!mkdir($directory, 0700, true)) throw new RuntimeException("Unable to create 
 try{
     $db = new SQLite3($directory . "/test.sqlite3");
     $db->exec("CREATE TABLE accounts(uuid TEXT PRIMARY KEY)");
-    $store = new \\RealErfanPM\\Login\\SecurityStore($db, $directory . "/security.key", 3, 900, 600);
+    $store = new \RealErfanPM\Login\SecurityStore($db, $directory . "/security.key", 3, 900, 600);
     $ip = "192.0.2.10";
     securityCheck(!$store->isIpLocked($ip), "new IP must not be locked");
     $store->recordIpFailure($ip);
