@@ -18,7 +18,8 @@ final class SecurityStore{
         string $keyPath,
         private int $maxAttempts = 12,
         private int $windowSeconds = 900,
-        private int $lockSeconds = 600
+        private int $lockSeconds = 600,
+        private int $auditRetentionDays = 90
     ){
         if(!is_file($keyPath)){
             $key = random_bytes(32);
@@ -36,6 +37,8 @@ final class SecurityStore{
         $this->db->exec("CREATE TABLE IF NOT EXISTS security_events (id INTEGER PRIMARY KEY AUTOINCREMENT, account_uuid TEXT NOT NULL, event TEXT NOT NULL, created_at INTEGER NOT NULL)");
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_security_events_created ON security_events(created_at)");
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_security_events_account ON security_events(account_uuid, created_at)");
+        $this->auditRetentionDays = max(1, min(365, $this->auditRetentionDays));
+        $this->cleanup();
     }
 
     private function ipHash(string $ip) : string{
@@ -90,6 +93,23 @@ final class SecurityStore{
         $stmt->bindValue(":event", $event, SQLITE3_TEXT);
         $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
         $stmt->execute()->finalize();
+    }
+
+    /** Remove expired IP counters and audit records beyond the configured retention period. */
+    public function cleanup() : void{
+        $now = time();
+        $ipCutoff = $now - $this->windowSeconds;
+        $ipStmt = $this->db->prepare(
+            "DELETE FROM ip_login_limits WHERE locked_until <= :now AND window_started <= :cutoff"
+        );
+        $ipStmt->bindValue(":now", $now, SQLITE3_INTEGER);
+        $ipStmt->bindValue(":cutoff", $ipCutoff, SQLITE3_INTEGER);
+        $ipStmt->execute()->finalize();
+
+        $auditCutoff = $now - ($this->auditRetentionDays * 86400);
+        $auditStmt = $this->db->prepare("DELETE FROM security_events WHERE created_at < :cutoff");
+        $auditStmt->bindValue(":cutoff", $auditCutoff, SQLITE3_INTEGER);
+        $auditStmt->execute()->finalize();
     }
 
     /** Aggregate counts only; no hashes, passwords, IPs, or UUIDs are exposed. */
