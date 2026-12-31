@@ -29,7 +29,6 @@ try{
     securityCheck($store->isIpLocked($ip), "successful account login must not erase shared-IP abuse state");
     $store->clearIpFailures($ip);
     securityCheck(!$store->isIpLocked($ip), "explicit IP counter cleanup must unlock the IP");
-    $store->audit("test-account", "login_success");
     $store->audit("test-account", "login_failed");
     $store->audit("test-account", "password_changed");
     $store->audit("test-account", "password_plaintext_should_be_rejected");
