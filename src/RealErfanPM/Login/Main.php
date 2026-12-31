@@ -129,7 +129,9 @@ final class Main extends PluginBase implements Listener{
     private string $defaultLanguage = "english";
 
     protected function onEnable() : void{
-        @mkdir($this->getDataFolder(), 0770, true);
+        @mkdir($this->getDataFolder(), 0700, true);
+        // Best-effort Unix permissions; the private data directory also protects SQLite WAL/SHM files.
+        @chmod($this->getDataFolder(), 0700);
         $this->saveDefaultConfig();
         $cfg = $this->getConfig();
         $this->maxAttempts = max(3, min(20, (int) $cfg->get("max-login-attempts", 5)));
@@ -142,7 +144,10 @@ final class Main extends PluginBase implements Listener{
             throw new \RuntimeException("The PHP SQLite3 extension is required.");
         }
 
-        $this->db = new SQLite3($this->getDataFolder() . "accounts.sqlite3");
+        $databasePath = $this->getDataFolder() . "accounts.sqlite3";
+        $this->db = new SQLite3($databasePath);
+        // Protect the account database on filesystems that support POSIX permissions.
+        @chmod($databasePath, 0600);
         if(method_exists($this->db, "enableExceptions")){
             $this->db->enableExceptions(true);
         }
@@ -177,7 +182,11 @@ final class Main extends PluginBase implements Listener{
             $this->db->exec("ALTER TABLE accounts ADD COLUMN language TEXT NOT NULL DEFAULT 'english'");
         }
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_accounts_name ON accounts(last_name COLLATE NOCASE)");
-        $this->legacyUsers = new Config($this->getDataFolder() . "users.yml", Config::YAML, []);
+        $legacyUsersPath = $this->getDataFolder() . "users.yml";
+        $this->legacyUsers = new Config($legacyUsersPath, Config::YAML, []);
+        if(is_file($legacyUsersPath)){
+            @chmod($legacyUsersPath, 0600);
+        }
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
 
         // Reclaim expired IP buckets and old audit rows without waiting for a restart.
@@ -481,6 +490,13 @@ final class Main extends PluginBase implements Listener{
     }
 
     private function authenticate(Player $player, string $password) : void{
+        // Enforce the same maximum accepted by registration before queuing password verification.
+        // Do not apply the registration minimum here: legacy accounts may use shorter passwords.
+        if($password === "" || strlen($password) > 72){
+            $player->sendMessage($this->text($player, "Password input must be between 1 and 72 bytes.", "Ramz bayad 1 ta 72 byte bashad."));
+            $this->showLoginForm($player);
+            return;
+        }
         $uuid = $this->key($player);
         try{
             if($this->security->isIpLocked($player->getNetworkSession()->getIp())){
@@ -570,7 +586,14 @@ final class Main extends PluginBase implements Listener{
         if(!$this->isAuthenticated($event->getPlayer())){
             $from = $event->getFrom();
             $to = $event->getTo();
-            if($from->getFloorX() !== $to->getFloorX() || $from->getFloorY() !== $to->getFloorY() || $from->getFloorZ() !== $to->getFloorZ()){
+            // Compare real coordinates, not block coordinates: a player must not move
+            // around inside the same block while the authentication gate is active.
+            $epsilon = 0.000001;
+            if(
+                abs($from->getX() - $to->getX()) > $epsilon ||
+                abs($from->getY() - $to->getY()) > $epsilon ||
+                abs($from->getZ() - $to->getZ()) > $epsilon
+            ){
                 $event->cancel();
             }
         }

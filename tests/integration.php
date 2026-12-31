@@ -165,10 +165,13 @@ namespace pocketmine\event\player {
         public function getPlayer() : \pocketmine\player\Player{ return $this->player; }
     }
     class TestPosition{
-        public function __construct(private int $x, private int $y, private int $z){}
-        public function getFloorX() : int{ return $this->x; }
-        public function getFloorY() : int{ return $this->y; }
-        public function getFloorZ() : int{ return $this->z; }
+        public function __construct(private float $x, private float $y, private float $z){}
+        public function getX() : float{ return $this->x; }
+        public function getY() : float{ return $this->y; }
+        public function getZ() : float{ return $this->z; }
+        public function getFloorX() : int{ return (int) floor($this->x); }
+        public function getFloorY() : int{ return (int) floor($this->y); }
+        public function getFloorZ() : int{ return (int) floor($this->z); }
     }
     class PlayerMoveEvent{
         private bool $cancelled = false;
@@ -324,6 +327,12 @@ namespace {
     check(callPrivate($plugin, "isAuthenticated", [$alice]) === true, "Alice is authenticated after async registration");
     check(password_verify("Alice-Strong-Password-1", accountRow($db, $alice)["password_hash"]), "Alice password is stored as a verifiable hash");
 
+    // Oversized and empty login submissions must be rejected before password workers run.
+    callPrivate($plugin, "authenticate", [$alice, str_repeat("X", 4096)]);
+    check(count($server->pool->tasks) === 0, "oversized login input is rejected before async password verification");
+    callPrivate($plugin, "authenticate", [$alice, ""]);
+    check(count($server->pool->tasks) === 0, "empty login input is rejected before async password verification");
+
     $plugin->onJoin(new PlayerJoinEvent($bob));
     $bob->latestForm()->handleResponse($bob, [null, "Bob-Strong-Password-2", "Bob-Strong-Password-2"]);
     $server->pool->runAll();
@@ -473,7 +482,11 @@ namespace {
 
     $move = new PlayerMoveEvent($charlie, new TestPosition(0, 64, 0), new TestPosition(1, 64, 0));
     $plugin->onMove($move);
-    check($move->isCancelled(), "unauthenticated players cannot move");
+    check($move->isCancelled(), "unauthenticated players cannot move between blocks");
+
+    $sameBlockMove = new PlayerMoveEvent($charlie, new TestPosition(0.10, 64.10, 0.10), new TestPosition(0.70, 64.10, 0.10));
+    $plugin->onMove($sameBlockMove);
+    check($sameBlockMove->isCancelled(), "unauthenticated players cannot move within the same block");
 
     $allowedInventory = new InventoryTransactionEvent(new TestTransaction([new TestInventory([$bob])]));
     $plugin->onInventoryTransaction($allowedInventory);
