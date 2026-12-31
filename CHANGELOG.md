@@ -3,7 +3,7 @@
 Notable user-facing changes are recorded here. Version numbers follow
 [Semantic Versioning](https://semver.org/).
 
-## [4.3.0] - Unreleased
+## [4.3.0] - 2026-12-31
 
 ### Authentication and security
 - Added privacy-preserving per-IP login throttling using a local HMAC-SHA-256 key; raw client IP addresses are not persisted.
