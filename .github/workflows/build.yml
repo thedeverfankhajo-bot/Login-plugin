@@ -116,7 +116,8 @@ jobs:
             }
             echo "PHAR contents and metadata verified" . PHP_EOL;
           '
-          sha256sum build/RealErfanLogin.phar > build/RealErfanLogin.phar.sha256
+          (cd build && sha256sum RealErfanLogin.phar > RealErfanLogin.phar.sha256)
+          (cd build && sha256sum --check RealErfanLogin.phar.sha256)
 
       - name: Set up Node.js for Bedrock protocol clients
         uses: actions/setup-node@v7
@@ -236,12 +237,27 @@ jobs:
             exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-            echo "A GitHub Release already exists for $TAG; leaving published assets unchanged."
-            exit 0
-          fi
-          if [[ "$GITHUB_REF" == refs/heads/main ]] && git show-ref --tags --verify --quiet "refs/tags/$TAG"; then
+            COMMIT_SUBJECT="$(git log -1 --format=%s "$GITHUB_SHA")"
+            if [[ "$GITHUB_REF" == refs/heads/main && "$COMMIT_SUBJECT" == release-republish:* ]]; then
+              if ! git show-ref --tags --verify --quiet "refs/tags/$TAG"; then
+                echo "Release $TAG exists but its Git tag is missing; refusing to recreate it implicitly." >&2
+                exit 1
+              fi
+              TAG_COMMIT="$(git rev-list -n 1 "$TAG")"
+              RUNTIME_CHANGES="$(git diff --name-only "$TAG_COMMIT..$GITHUB_SHA" -- plugin.yml src resources/config.yml tools/build-phar.php)"
+              if [[ -n "$RUNTIME_CHANGES" ]]; then
+                echo "Runtime files changed since $TAG; publish a new version instead of replacing this release." >&2
+                printf '%s\n' "$RUNTIME_CHANGES" >&2
+                exit 1
+              fi
+              echo "Refreshing existing $TAG assets; runtime source is unchanged from its tag."
+            else
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+              echo "A GitHub Release already exists for $TAG; leaving published assets unchanged."
+              exit 0
+            fi
+          elif [[ "$GITHUB_REF" == refs/heads/main ]] && git show-ref --tags --verify --quiet "refs/tags/$TAG"; then
             TAG_COMMIT="$(git rev-list -n 1 "$TAG")"
             if [[ "$TAG_COMMIT" != "$GITHUB_SHA" ]]; then
               echo "Tag $TAG already points to $TAG_COMMIT, not this main commit $GITHUB_SHA." >&2
@@ -260,12 +276,13 @@ jobs:
         with:
           token: ${{ github.token }}
           tag_name: ${{ steps.release_meta.outputs.tag }}
-          target_commitish: ${{ github.sha }}
           name: RealErfanLogin ${{ steps.release_meta.outputs.tag }}
           body_path: ${{ steps.release_meta.outputs.notes }}
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
           files: |
             release-assets/RealErfanLogin.phar
             release-assets/RealErfanLogin.phar.sha256
