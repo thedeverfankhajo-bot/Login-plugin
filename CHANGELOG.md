@@ -3,6 +3,16 @@
 Notable user-facing changes are recorded here. Version numbers follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security hardening
+- Reject empty or oversized login submissions before dispatching password verification to an async worker, while preserving compatibility with legacy passwords shorter than the registration minimum.
+- Freeze unauthenticated movement using actual coordinates, including movement within a single block.
+- Apply restrictive best-effort filesystem permissions to the plugin data directory, SQLite account database, and legacy credential file.
+
+### Validation
+- Add regression coverage for empty and oversized login submissions and same-block movement.
+
 ## [4.3.0] - 2026-12-31
 
 ### Authentication and security
