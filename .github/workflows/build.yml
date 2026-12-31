@@ -271,6 +271,7 @@ jobs:
           echo "Prepared official release $TAG."
 
       - name: Publish release, PHAR, and SHA-256 checksum
+        id: publish_release
         if: steps.release_meta.outputs.publish == 'true'
         uses: softprops/action-gh-release@v3
         with:
@@ -286,3 +287,24 @@ jobs:
           files: |
             release-assets/RealErfanLogin.phar
             release-assets/RealErfanLogin.phar.sha256
+
+      - name: Keep only the current verified GitHub Release
+        if: >-
+          steps.release_meta.outputs.tag != '' &&
+          (steps.release_meta.outputs.publish == 'false' || steps.publish_release.outcome == 'success')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release_meta.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_TAG"
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name != \"$RELEASE_TAG\") | .id" > /tmp/old-release-ids
+          while IFS= read -r release_id; do
+            [[ "$release_id" =~ ^[0-9]+$ ]] || continue
+            echo "Deleting historical GitHub Release ID $release_id"
+            gh api --method DELETE "repos/$REPOSITORY/releases/$release_id"
+          done < /tmp/old-release-ids
+          echo "Retained GitHub Release $RELEASE_TAG. Git tags and commit history are unchanged."
