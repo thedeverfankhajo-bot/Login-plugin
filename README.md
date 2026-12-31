@@ -8,13 +8,13 @@
 
 - **Product:** RealErfanLogin
 - **Author:** RealErfanPM
-- **Current version:** 4.3.0
+- **Current version:** 4.3.1
 - **Runtime:** PocketMine-MP API 5 / PHP runtime supplied for PMMP 5
 - **Storage:** SQLite, local to one server instance
 - **Player interface:** Bedrock forms only; no plugin commands
 - **Languages:** English and Finglish, selectable per player
 
-**Official downloads:** [GitHub Releases](https://github.com/thedeverfankhajo-bot/Login-plugin/releases/latest) · **Release notes:** [4.3.0](docs/releases/4.3.0.md)
+**Official downloads:** [GitHub Releases](https://github.com/thedeverfankhajo-bot/Login-plugin/releases/latest) · **Release notes:** [4.3.1](docs/releases/4.3.1.md)
 
 Repository: https://github.com/thedeverfankhajo-bot/Login-plugin
 
@@ -54,6 +54,7 @@ third-party account service.
 - Persistent per-IP login throttling with configurable attempt window and lock duration.
 - HMAC-SHA-256 IP identifiers; raw client IP addresses are not stored.
 - Allow-listed audit events for account registration, successful/failed login, and password changes. Credentials, password hashes, raw IPs, and form payloads are excluded.
+- Unauthenticated movement is frozen at coordinate precision, and login inputs are bounded before password verification is queued. Sensitive local files receive restrictive best-effort filesystem permissions.
 - Security audit records are automatically retained for a configurable period (90 days by default; 1–365 days).
 - Expired IP rate-limit records are periodically cleaned up.
 - A successful login does not clear the shared IP failure bucket, so one account cannot reset abuse counters for every player behind the same NAT.
@@ -263,7 +264,7 @@ and license notice. Generated PHAR files are intentionally excluded from Git.
 - Versions follow Semantic Versioning. Breaking behavior or database migration
   changes must be documented in CHANGELOG.
 
-See [CHANGELOG.md](CHANGELOG.md), [the 4.3.0 release notes](docs/releases/4.3.0.md),
+See [CHANGELOG.md](CHANGELOG.md), [the 4.3.1 release notes](docs/releases/4.3.1.md),
 and [RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Licensing and commercial use
