@@ -6,7 +6,7 @@ service levels. It is not a sales contract or legal advice.
 
 ## Product positioning
 
-**RealErfanLogin** is a self-hosted, form-only account gate for PocketMine-MP
+**RealErfanLogin 4.3.0** is a self-hosted, form-only account gate for PocketMine-MP
 API 5 servers. Its differentiators are asynchronous password CPU work, local
 SQLite storage, no required FormAPI runtime dependency, no plugin commands,
 and independent English/Finglish preferences.
@@ -33,8 +33,8 @@ and independent English/Finglish preferences.
   security documentation.
 - CI validation for syntax, scenario behavior, PHAR packaging, server startup,
   and headless Bedrock protocol flows.
-- Privacy-preserving per-IP throttling and allow-listed security audit events,
-  with bounded retention (planned for the 4.3.0 release).
+- Version 4.3.0 includes privacy-preserving per-IP throttling and allow-listed
+  security audit events with configurable retention (90 days by default).
 - Proprietary source and binary licensing notice.
 
 ## Licensing models to consider
@@ -71,7 +71,7 @@ holder has approved written terms.
   limitation before marketing the product to high-assurance environments.
 - Decide whether an operator dashboard, account administration, and a
   manager-approved password-reset flow belong in a future paid tier. These
-  features are not part of the current release candidate and must not be
+  features are not part of version 4.3.0 and must not be
   advertised as available.
 - Test on the actual server build and representative Bedrock clients used by
   paying customers.
@@ -86,6 +86,10 @@ holder has approved written terms.
   `PASSWORD_DEFAULT` is used.
 - CI runs deterministic scenarios, boots a real PocketMine-MP server, and
   exercises form packets with two headless Bedrock protocol clients.
+- Per-IP failed-login throttling uses a local HMAC-SHA-256 key; raw IP addresses
+  are not persisted by the plugin.
+- Security audit rows are allow-listed and automatically purged after the
+  configured retention period.
 
 Do not claim universal compatibility, unbreakable security, official Bedrock
 UI rendering verification, independent audit completion, GDPR compliance,
