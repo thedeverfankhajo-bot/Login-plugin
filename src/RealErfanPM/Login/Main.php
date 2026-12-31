@@ -154,7 +154,8 @@ final class Main extends PluginBase implements Listener{
             $this->getDataFolder() . "security.key",
             max(3, min(100, (int) $cfg->get("ip-max-login-attempts", 12))),
             max(30, min(86400, (int) $cfg->get("ip-login-window-seconds", 900))),
-            max(10, min(86400, (int) $cfg->get("ip-login-lock-seconds", 600)))
+            max(10, min(86400, (int) $cfg->get("ip-login-lock-seconds", 600))),
+            max(1, min(365, (int) $cfg->get("audit-retention-days", 90)))
         );
         $this->db->exec(
             "CREATE TABLE IF NOT EXISTS accounts (" .
@@ -178,6 +179,11 @@ final class Main extends PluginBase implements Listener{
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_accounts_name ON accounts(last_name COLLATE NOCASE)");
         $this->legacyUsers = new Config($this->getDataFolder() . "users.yml", Config::YAML, []);
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
+
+        // Reclaim expired IP buckets and old audit rows without waiting for a restart.
+        $this->getScheduler()->scheduleRepeatingTask(new ClosureTask(function() : void{
+            $this->security->cleanup();
+        }), 20 * 60 * 60 * 12);
 
         $this->getScheduler()->scheduleRepeatingTask(new ClosureTask(function() : void{
             $now = time();
@@ -323,7 +329,8 @@ final class Main extends PluginBase implements Listener{
                 $stmt->bindValue(":time", time(), SQLITE3_INTEGER);
                 $stmt->bindValue(":uuid", $uuid, SQLITE3_TEXT);
                 $stmt->execute()->finalize();
-                $this->security->clearIpFailures($player->getNetworkSession()->getIp());
+                // Do not clear a shared network's failure counter when one account succeeds.
+                // The rolling window expires naturally for every client behind the same NAT.
                 $this->security->audit($uuid, "login_success");
                 $lang = (string) ($row["language"] ?? $this->defaultLanguage);
                 $this->playerLanguages[$uuid] = in_array($lang, ["english", "finglish"], true) ? $lang : $this->defaultLanguage;
