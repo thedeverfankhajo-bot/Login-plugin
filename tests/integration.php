@@ -358,6 +358,8 @@ namespace {
     $server->pool->runAll();
     check(callPrivate($plugin, "isAuthenticated", [$alice]) === true, "correct password authenticates after lock expires");
     check(getPrivate($plugin, "playerLanguages")[$alice->getUniqueId()->toString()] === "finglish", "saved Finglish preference is restored after login");
+    $ipFailuresAfterSuccess = (int) $db->querySingle("SELECT attempts FROM ip_login_limits LIMIT 1");
+    check($ipFailuresAfterSuccess === 3, "successful login does not clear shared-IP failure counters");
 
     // Password changes verify the old password asynchronously and store only the new hash.
     $oldBobHash = (string) accountRow($db, $bob)["password_hash"];
