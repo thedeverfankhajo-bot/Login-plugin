@@ -13,3 +13,6 @@ default-language: english
 ip-max-login-attempts: 12
 ip-login-window-seconds: 900
 ip-login-lock-seconds: 600
+
+# Security audit retention in days (1-365); expired audit rows are purged automatically.
+audit-retention-days: 90
