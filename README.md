@@ -213,9 +213,11 @@ The GitHub Actions workflow validates the product through multiple layers:
    inside the main plugin class.
 2. Deterministic multi-player integration scenarios in
    `tests/integration.php`, using simulated Player objects and SQLite.
-3. Form-only manifest validation and PHAR content verification.
-4. A real PocketMine-MP API 5 server boot with the built PHAR installed.
-5. Two independent `bedrock-protocol` clients that connect over RakNet/UDP,
+3. Security-store tests for HMAC privacy, IP throttling, shared-network counter
+   behavior, and automatic retention cleanup in `tests/security-store.php`.
+4. Form-only manifest validation and PHAR content verification.
+5. A real PocketMine-MP API 5 server boot with the built PHAR installed.
+6. Two independent `bedrock-protocol` clients that connect over RakNet/UDP,
    receive actual form request packets, submit registration/login/language
    responses, reconnect, and verify password isolation and per-player
    language persistence.
