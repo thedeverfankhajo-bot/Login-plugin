@@ -87,8 +87,15 @@ moves, splits, drags, and creative inventory actions.
 5. Review the generated `plugin_data/RealErfanLogin/config.yml` before opening
    the server to players.
 
-Do not install an unverified PHAR from an unofficial mirror. Compare its
-SHA-256 checksum with the checksum published alongside the GitHub Release.
+Do not install an unverified PHAR from an unofficial mirror. Download the
+PHAR and its checksum into the same directory, then verify the file before
+installing:
+
+```bash
+sha256sum --check RealErfanLogin.phar.sha256
+```
+
+The command must report `RealErfanLogin.phar: OK`.
 
 ## Requirements and compatibility
 
