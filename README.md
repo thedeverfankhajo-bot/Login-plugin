@@ -8,11 +8,13 @@
 
 - **Product:** RealErfanLogin
 - **Author:** RealErfanPM
-- **Current version:** 4.3.0 (release candidate)
+- **Current version:** 4.3.0
 - **Runtime:** PocketMine-MP API 5 / PHP runtime supplied for PMMP 5
 - **Storage:** SQLite, local to one server instance
 - **Player interface:** Bedrock forms only; no plugin commands
 - **Languages:** English and Finglish, selectable per player
+
+**Official downloads:** [GitHub Releases](https://github.com/thedeverfankhajo-bot/Login-plugin/releases/latest) · **Release notes:** [4.3.0](docs/releases/4.3.0.md)
 
 Repository: https://github.com/thedeverfankhajo-bot/Login-plugin
 
@@ -51,10 +53,11 @@ third-party account service.
 - Per-account failed-login threshold and lock duration.
 - Persistent per-IP login throttling with configurable attempt window and lock duration.
 - HMAC-SHA-256 IP identifiers; raw client IP addresses are not stored.
-- Security event audit trail for registration, successful/failed login, and password changes; no passwords or password hashes are logged.
-- Audit records are automatically retained for a configurable period (90 days by default, 1–365 days).
+- Allow-listed audit events for account registration, successful/failed login, and password changes. Credentials, password hashes, raw IPs, and form payloads are excluded.
+- Security audit records are automatically retained for a configurable period (90 days by default; 1–365 days).
 - Expired IP rate-limit records are periodically cleaned up.
-- Successful login does not clear a shared IP's failure bucket, preventing one account from resetting abuse counters for every player behind the same NAT.
+- A successful login does not clear the shared IP failure bucket, so one account cannot reset abuse counters for every player behind the same NAT.
+- The local `security.key` file uses restrictive filesystem permissions and must be protected and backed up with the database.
 - Legacy `users.yml` hash migration after successful login.
 - Player-specific state and language cache keyed by UUID.
 
@@ -241,16 +244,20 @@ and license notice. Generated PHAR files are intentionally excluded from Git.
 
 ## Releases and versioning
 
-- `main` is the development and integration branch.
-- Every push to `main` runs validation and creates a downloadable CI artifact.
-- A release is published only from a version tag in the form `vX.Y.Z`.
-- The tag must match the `version` field in `plugin.yml`.
-- Each release contains the PHAR and its SHA-256 checksum.
+- `plugin.yml` is the canonical source for the plugin version.
+- Pull requests run the full validation suite but never publish releases.
+- A successful push to `main` publishes a release only when its version tag
+  does not already have a GitHub Release. The workflow creates the matching
+  `vX.Y.Z` tag and publishes the PHAR plus its SHA-256 checksum.
+- Pushing an existing, matching `vX.Y.Z` tag also runs the release workflow.
+- The workflow refuses a tag that does not match `plugin.yml`; it never moves
+  an existing version tag.
+- A version bump merged into `main` is therefore an explicit release action.
 - Versions follow Semantic Versioning. Breaking behavior or database migration
   changes must be documented in CHANGELOG.
 
-See [CHANGELOG.md](CHANGELOG.md) for notable changes and
-[CONTRIBUTING.md](CONTRIBUTING.md) for development standards.
+See [CHANGELOG.md](CHANGELOG.md), [the 4.3.0 release notes](docs/releases/4.3.0.md),
+and [RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
 ## Licensing and commercial use
 
