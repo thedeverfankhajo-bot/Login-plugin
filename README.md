@@ -8,7 +8,7 @@
 
 - **Product:** RealErfanLogin
 - **Author:** RealErfanPM
-- **Current version:** 4.2.0
+- **Current version:** 4.3.0 (release candidate)
 - **Runtime:** PocketMine-MP API 5 / PHP runtime supplied for PMMP 5
 - **Storage:** SQLite, local to one server instance
 - **Player interface:** Bedrock forms only; no plugin commands
@@ -52,6 +52,9 @@ third-party account service.
 - Persistent per-IP login throttling with configurable attempt window and lock duration.
 - HMAC-SHA-256 IP identifiers; raw client IP addresses are not stored.
 - Security event audit trail for registration, successful/failed login, and password changes; no passwords or password hashes are logged.
+- Audit records are automatically retained for a configurable period (90 days by default, 1–365 days).
+- Expired IP rate-limit records are periodically cleaned up.
+- Successful login does not clear a shared IP's failure bucket, preventing one account from resetting abuse counters for every player behind the same NAT.
 - Legacy `users.yml` hash migration after successful login.
 - Player-specific state and language cache keyed by UUID.
 
@@ -108,6 +111,7 @@ default-language: english
 ip-max-login-attempts: 12
 ip-login-window-seconds: 900
 ip-login-lock-seconds: 600
+audit-retention-days: 90
 ```
 
 | Setting | Default | Effective range / values | Description |
@@ -119,9 +123,13 @@ ip-login-lock-seconds: 600
 | `ip-max-login-attempts` | `12` | 3–100 | Failed login verifications allowed from one IP hash within the window. |
 | `ip-login-window-seconds` | `900` | 30–86400 | Rolling counter window for IP-based throttling. |
 | `ip-login-lock-seconds` | `600` | 10–86400 | Temporary IP lock duration after reaching the threshold. |
+| `audit-retention-days` | `90` | 1–365 | How long security audit rows are retained before automatic deletion. |
 
 Values outside the documented bounds are clamped internally. Each player can
-change their language from the authenticated account menu.
+change their language from the authenticated account menu. A successful login
+does not reset a network-wide IP failure counter; players sharing a NAT may
+therefore share its rate-limit budget. Tune IP thresholds for the network size
+and expected concurrency.
 
 ## Player flow
 
