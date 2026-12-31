@@ -115,6 +115,7 @@ final class LanguageForm implements Form{
 
 final class Main extends PluginBase implements Listener{
     private SQLite3 $db;
+    private object $database;
     private SecurityStore $security;
     private Config $legacyUsers;
     /** @var array<string, true> */
