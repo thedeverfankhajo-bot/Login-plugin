@@ -31,9 +31,11 @@ use pocketmine\player\Player;
 use pocketmine\plugin\PluginBase;
 use pocketmine\scheduler\ClosureTask;
 use pocketmine\utils\Config;
+use poggit\libasynql\libasynql;
 use SQLite3;
 use Throwable;
 
+require_once __DIR__ . "/../../../vendor/autoload.php";
 require_once __DIR__ . "/PasswordTask.php";
 require_once __DIR__ . "/SecurityStore.php";
 
@@ -177,6 +179,52 @@ final class Main extends PluginBase implements Listener{
             $this->db->exec("ALTER TABLE accounts ADD COLUMN language TEXT NOT NULL DEFAULT 'english'");
         }
         $this->db->exec("CREATE INDEX IF NOT EXISTS idx_accounts_name ON accounts(last_name COLLATE NOCASE)");
+
+        // libasynql uses dedicated SQL threads for both SQLite and MySQL/MariaDB.
+        // The SQLite file remains the default, preserving existing local accounts.
+        $databaseConfig = $cfg->get("database");
+        if(!is_array($databaseConfig)){
+            $databaseConfig = [
+                "type" => "sqlite",
+                "sqlite" => ["file" => "accounts.sqlite3"],
+                "worker-limit" => 1
+            ];
+            $cfg->set("database", $databaseConfig);
+            $cfg->save();
+        }
+        $databaseType = strtolower((string) ($databaseConfig["type"] ?? "sqlite"));
+        if($databaseType === "mysql"){
+            $mysql = $databaseConfig["mysql"] ?? [];
+            $ssl = is_array($mysql) ? ($mysql["ssl"] ?? null) : null;
+            if(!is_array($mysql) || strtolower((string) ($mysql["username"] ?? "")) === "root" ||
+                (string) ($mysql["password"] ?? "") === "" ||
+                !is_array($ssl) || trim((string) ($ssl["ca-certificate"] ?? "")) === ""){
+                throw new RuntimeException("MySQL shared mode requires a dedicated non-root account, a non-empty password, and a TLS CA certificate.");
+            }
+            $databaseConfig["worker-limit"] = max(2, min(8, (int) ($databaseConfig["worker-limit"] ?? 2)));
+        }else{
+            $databaseConfig["worker-limit"] = 1;
+        }
+        $this->database = libasynql::create($this, $databaseConfig, [
+            "sqlite" => "sqlite.sql",
+            "mysql" => "mysql.sql"
+        ], false);
+
+        $schemaCompleted = 0;
+        $schemaError = null;
+        foreach(["schema.accounts", "schema.recovery", "schema.audit_events", "schema.migrations"] as $schemaQuery){
+            $this->database->executeGeneric(
+                $schemaQuery,
+                [],
+                static function() use (&$schemaCompleted) : void{ ++$schemaCompleted; },
+                static function($error) use (&$schemaError) : void{ $schemaError = $error; }
+            );
+        }
+        $this->database->waitAll();
+        if($schemaError !== null || $schemaCompleted !== 4){
+            throw new RuntimeException("Database schema initialization failed: " . ($schemaError?->getMessage() ?? "not all schema statements completed"));
+        }
+
         $this->legacyUsers = new Config($this->getDataFolder() . "users.yml", Config::YAML, []);
         $this->getServer()->getPluginManager()->registerEvents($this, $this);
 
