@@ -29,15 +29,15 @@ CREATE TABLE IF NOT EXISTS password_recovery (
 -- #}
 
 -- #{ schema.audit_events
-CREATE TABLE IF NOT EXISTS security_events (
+CREATE TABLE IF NOT EXISTS auth_audit_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     account_uuid TEXT NOT NULL,
     actor_uuid TEXT NOT NULL,
     event TEXT NOT NULL,
     created_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_shared_security_events_created ON security_events(created_at);
-CREATE INDEX IF NOT EXISTS idx_shared_security_events_account ON security_events(account_uuid, created_at);
+CREATE INDEX IF NOT EXISTS idx_shared_auth_audit_events_created ON auth_audit_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_shared_auth_audit_events_account ON auth_audit_events(account_uuid, created_at);
 -- #}
 
 -- #{ schema.migrations
@@ -203,7 +203,7 @@ DELETE FROM password_recovery WHERE request_id = :id AND status = 'processing';
 -- # :actor string
 -- # :event string
 -- # :time int
-INSERT INTO security_events(account_uuid, actor_uuid, event, created_at) VALUES(:uuid, :actor, :event, :time);
+INSERT INTO auth_audit_events(account_uuid, actor_uuid, event, created_at) VALUES(:uuid, :actor, :event, :time);
 -- #}
 
 -- #{ migrations.get
