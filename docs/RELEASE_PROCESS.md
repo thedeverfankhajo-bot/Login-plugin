@@ -20,19 +20,23 @@ Every push to `main` runs:
 
 ## Publishing
 
-1. Update `plugin.yml` to the intended SemVer release.
-2. Add a dated entry to CHANGELOG.md.
-3. Merge the reviewed release changes into `main`.
-4. Create and push a tag exactly matching the manifest, for example
-   `v4.2.0`.
-5. Wait for the tag-triggered workflow to pass.
-6. Confirm the GitHub Release contains `RealErfanLogin.phar` and
-   `RealErfanLogin.phar.sha256`.
+1. Update the `version` field in `plugin.yml` to the intended SemVer version.
+2. Add a dated section to CHANGELOG.md and create matching release notes under
+   `docs/releases/` (for example `docs/releases/4.3.0.md`).
+3. Merge the reviewed release changes into `main`. A version bump on `main` is
+   an explicit publication request.
+4. The successful `main` workflow builds and tests the PHAR, then checks whether
+   the matching `vX.Y.Z` GitHub Release already exists. If it does not, the
+   workflow creates the version tag and publishes the release assets.
+5. Alternatively, maintainers may push a tag that exactly matches the manifest;
+   the tag-triggered workflow validates it and publishes the same assets.
+6. Confirm the GitHub Release contains `RealErfanLogin.phar`,
+   `RealErfanLogin.phar.sha256`, and the version-specific release notes.
 7. Verify the checksum and perform a staging installation before production.
 
-The workflow refuses a tag whose version does not match `plugin.yml`. It
-publishes only from version tags; pushes to `main` produce CI artifacts but do
-not mutate an existing public release.
+Pull requests never publish. A mismatched tag fails validation. The workflow
+does not move existing version tags or overwrite an already-published release.
+Every release artifact is produced by the same successful build-and-test job.
 
 ## Rollback
 
