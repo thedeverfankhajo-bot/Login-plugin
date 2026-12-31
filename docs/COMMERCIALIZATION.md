@@ -6,7 +6,7 @@ service levels. It is not a sales contract or legal advice.
 
 ## Product positioning
 
-**RealErfanLogin 4.3.0** is a self-hosted, form-only account gate for PocketMine-MP
+**RealErfanLogin 4.3.1** is a self-hosted, form-only account gate for PocketMine-MP
 API 5 servers. Its differentiators are asynchronous password CPU work, local
 SQLite storage, no required FormAPI runtime dependency, no plugin commands,
 and independent English/Finglish preferences.
@@ -33,8 +33,9 @@ and independent English/Finglish preferences.
   security documentation.
 - CI validation for syntax, scenario behavior, PHAR packaging, server startup,
   and headless Bedrock protocol flows.
-- Version 4.3.0 includes privacy-preserving per-IP throttling and allow-listed
-  security audit events with configurable retention (90 days by default).
+- Version 4.3.1 includes the privacy-preserving per-IP throttling and allow-listed
+  audit events introduced in 4.3.0, plus bounded login input, coordinate-precision
+  pre-auth movement freeze, and restrictive best-effort local file permissions.
 - Proprietary source and binary licensing notice.
 
 ## Licensing models to consider
@@ -71,7 +72,7 @@ holder has approved written terms.
   limitation before marketing the product to high-assurance environments.
 - Decide whether an operator dashboard, account administration, and a
   manager-approved password-reset flow belong in a future paid tier. These
-  features are not part of version 4.3.0 and must not be
+  features are not part of version 4.3.1 and must not be
   advertised as available.
 - Test on the actual server build and representative Bedrock clients used by
   paying customers.
