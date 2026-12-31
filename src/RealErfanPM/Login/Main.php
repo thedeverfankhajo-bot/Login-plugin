@@ -490,7 +490,7 @@ final class Main extends PluginBase implements Listener{
     }
 
     private function authenticate(Player $player, string $password) : void{
-        // Enforce the same maximum accepted by registration before scheduling password_verify().
+        // Enforce the same maximum accepted by registration before queuing password verification.
         // Do not apply the registration minimum here: legacy accounts may use shorter passwords.
         if($password === "" || strlen($password) > 72){
             $player->sendMessage($this->text($player, "Password input must be between 1 and 72 bytes.", "Ramz bayad 1 ta 72 byte bashad."));
