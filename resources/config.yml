@@ -16,3 +16,23 @@ ip-login-lock-seconds: 600
 
 # Security audit retention in days (1-365); expired audit rows are purged automatically.
 audit-retention-days: 90
+
+
+# Account database. SQLite is suitable for one server.
+# Use one central MySQL/MariaDB database on every server to share accounts.
+# MySQL mode requires a dedicated non-root user, a password, and TLS CA validation.
+database:
+  type: sqlite
+  sqlite:
+    file: accounts.sqlite3
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    username: realerfanlogin
+    password: ""
+    schema: realerfanlogin
+    ssl:
+      ca-certificate: ""
+      certificate: ""
+      key: ""
+  worker-limit: 1
