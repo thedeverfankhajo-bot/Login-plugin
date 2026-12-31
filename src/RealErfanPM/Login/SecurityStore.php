@@ -32,6 +32,8 @@ final class SecurityStore{
         if(!is_string($key) || strlen($key) !== 32){
             throw new RuntimeException("The private IP hashing key is invalid.");
         }
+        // Re-assert restrictive permissions even when restoring the key from backup.
+        @chmod($keyPath, 0600);
         $this->ipKey = $key;
         $this->db->exec("CREATE TABLE IF NOT EXISTS ip_login_limits (ip_hash TEXT PRIMARY KEY NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, window_started INTEGER NOT NULL, locked_until INTEGER NOT NULL DEFAULT 0)");
         $this->db->exec("CREATE TABLE IF NOT EXISTS security_events (id INTEGER PRIMARY KEY AUTOINCREMENT, account_uuid TEXT NOT NULL, event TEXT NOT NULL, created_at INTEGER NOT NULL)");
