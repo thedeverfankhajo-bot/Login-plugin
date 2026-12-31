@@ -30,14 +30,14 @@ CREATE TABLE IF NOT EXISTS password_recovery (
 -- #}
 
 -- #{ schema.audit_events
-CREATE TABLE IF NOT EXISTS security_events (
+CREATE TABLE IF NOT EXISTS auth_audit_events (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     account_uuid VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     actor_uuid VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     event VARCHAR(48) NOT NULL,
     created_at BIGINT NOT NULL,
-    INDEX idx_shared_security_events_created (created_at),
-    INDEX idx_shared_security_events_account (account_uuid, created_at)
+    INDEX idx_shared_auth_audit_events_created (created_at),
+    INDEX idx_shared_auth_audit_events_account (account_uuid, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- #}
 
@@ -203,7 +203,7 @@ DELETE FROM password_recovery WHERE request_id = :id AND status = 'processing';
 -- # :actor string
 -- # :event string
 -- # :time int
-INSERT INTO security_events(account_uuid, actor_uuid, event, created_at) VALUES(:uuid, :actor, :event, :time);
+INSERT INTO auth_audit_events(account_uuid, actor_uuid, event, created_at) VALUES(:uuid, :actor, :event, :time);
 -- #}
 
 -- #{ migrations.get
