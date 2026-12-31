@@ -33,7 +33,17 @@ guaranteed response or remediation SLA is offered for this community project.
 - Argon2id is preferred when the PHP runtime supports it; otherwise the
   runtime's `PASSWORD_DEFAULT` algorithm is used.
 - Account queries use SQLite prepared statements.
-- Login failures are rate-limited with persistent account lockout state.
+- Login failures are rate-limited with persistent per-account and per-IP lockout state.
+- Per-IP identifiers are HMAC-SHA-256 digests using a random local `security.key`
+  file. Raw client IP addresses are not persisted by this plugin.
+- One successful account login does not reset the shared-IP failure counter;
+  players behind the same NAT share that network's rate-limit budget.
+- Allow-listed security audit events record account UUID, event name, and time;
+  passwords, hashes, raw IPs, and form payloads are excluded.
+- Audit rows are automatically deleted after 90 days by default (configurable
+  from 1 to 365 days). Expired IP rate-limit rows are also cleaned up.
+- Protect and back up `security.key` together with the SQLite database. Replacing
+  the key changes IP identifiers and resets existing per-IP rate-limit state.
 - Unauthenticated gameplay actions are restricted until authentication, including item pickup/use, buckets, entity interactions, creative block picking, flight toggles, projectile launch, and outgoing as well as incoming damage.
 - Bedrock CustomForm does not provide a true masked password input. A password
   may be visible on the player's device while typing.
