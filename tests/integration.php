@@ -26,10 +26,15 @@ namespace pocketmine\player {
         public array $forms = [];
         public ?string $kickReason = null;
         private TestUuid $uuid;
+        private object $networkSession;
         public function __construct(private string $name, string $identity){
             $this->uuid = new TestUuid(md5($identity, true));
+            $this->networkSession = new class{
+                public function getIp() : string{ return "192.0.2.10"; }
+            };
         }
         public function getUniqueId() : TestUuid{ return $this->uuid; }
+        public function getNetworkSession() : object{ return $this->networkSession; }
         public function getName() : string{ return $this->name; }
         public function sendMessage(string $message) : void{ $this->messages[] = $message; }
         public function sendForm(\pocketmine\form\Form $form) : void{ $this->forms[] = $form; }
@@ -285,6 +290,11 @@ namespace {
     $db = new SQLite3(":memory:");
     $db->exec("CREATE TABLE accounts (uuid TEXT PRIMARY KEY NOT NULL, last_name TEXT NOT NULL, password_hash TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, language TEXT NOT NULL DEFAULT 'english')");
     setPrivate($plugin, "db", $db);
+    $securityKeyPath = sys_get_temp_dir() . "/realerfan-security-" . bin2hex(random_bytes(8)) . ".key";
+    setPrivate($plugin, "security", new \RealErfanPM\Login\SecurityStore($db, $securityKeyPath, 12, 900, 600));
+    register_shutdown_function(static function() use ($securityKeyPath) : void{
+        if(is_file($securityKeyPath)) @unlink($securityKeyPath);
+    });
     setPrivate($plugin, "legacyUsers", new Config("", Config::YAML, []));
     setPrivate($plugin, "defaultLanguage", "english");
     setPrivate($plugin, "maxAttempts", 3);
