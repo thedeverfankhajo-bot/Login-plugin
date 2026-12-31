@@ -1,6 +1,6 @@
 name: RealErfanLogin
 main: RealErfanPM\Login\Main
-version: 4.3.0
+version: 4.3.1
 api: 5.0.0
 author: RealErfanPM
 description: Form-based PocketMine-MP authentication with async password hashing, per-account and privacy-preserving per-IP throttling, and security audit retention.
