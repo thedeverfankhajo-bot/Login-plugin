@@ -18,6 +18,18 @@ For each registered account, the local SQLite database stores:
 The plugin does not request a phone number, email address, or external
 identity-provider account.
 
+For login-abuse protection, the database stores a keyed HMAC-SHA-256 digest of
+the client IP address, not the raw IP address. The HMAC secret is stored in
+`security.key` inside the plugin data folder. Operators must protect
+and back up this key together with the SQLite database; replacing the key
+changes IP identifiers and resets existing per-IP rate-limit identity.
+
+The security audit table stores an account UUID, an allow-listed event name,
+and a timestamp. Audit rows are automatically deleted after the configured
+retention period (default 90 days, allowed range 1–365). Expired per-IP
+rate-limit rows are also periodically deleted. The retention setting does not
+delete account records.
+
 ## Data transmission
 
 The plugin does not intentionally send account records, password hashes, or
@@ -27,11 +39,13 @@ remain outside this plugin's privacy boundary.
 
 ## Retention and deletion
 
-Account data remains in the local database until the server operator removes
-the account record or deletes the plugin data. Before making database changes,
-stop the server and create a consistent backup. Account removal is an
-operator-maintained database operation; the player interface does not
-currently provide a self-service account deletion flow.
+Account records remain in the local database until the server operator
+removes the account record or deletes the plugin data. Per-IP rate-limit
+records are deleted after their rolling window and any lock expire. Security
+audit rows are retained for the configured period (90 days by default). Before
+making database changes, stop the server and create a consistent backup.
+Account removal is an operator-maintained database operation; the player
+interface does not currently provide a self-service account deletion flow.
 
 Legacy `users.yml` entries are removed after the corresponding legacy account
 successfully authenticates and migrates to SQLite.

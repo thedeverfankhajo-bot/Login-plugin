@@ -33,6 +33,8 @@ and independent English/Finglish preferences.
   security documentation.
 - CI validation for syntax, scenario behavior, PHAR packaging, server startup,
   and headless Bedrock protocol flows.
+- Privacy-preserving per-IP throttling and allow-listed security audit events,
+  with bounded retention (planned for the 4.3.0 release).
 - Proprietary source and binary licensing notice.
 
 ## Licensing models to consider
@@ -67,6 +69,10 @@ holder has approved written terms.
   assurance claims.
 - Resolve or prominently disclose the Bedrock unmasked-password-field
   limitation before marketing the product to high-assurance environments.
+- Decide whether an operator dashboard, account administration, and a
+  manager-approved password-reset flow belong in a future paid tier. These
+  features are not part of the current release candidate and must not be
+  advertised as available.
 - Test on the actual server build and representative Bedrock clients used by
   paying customers.
 

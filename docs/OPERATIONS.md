@@ -21,11 +21,13 @@
 
 ## Backup and restore
 
-The database is `accounts.sqlite3` under the plugin data folder. SQLite may
-also maintain `accounts.sqlite3-wal` and `accounts.sqlite3-shm` while the
-server is running. Do not copy only the main database file while writes are
-active. Stop PocketMine before a simple filesystem backup, or use SQLite's
-online backup mechanism.
+The database is `accounts.sqlite3` under the plugin data folder. The
+`security.key` file in the same folder is required to keep IP rate-limit
+identifiers stable across restarts. Back it up together with the database.
+SQLite may also maintain `accounts.sqlite3-wal` and `accounts.sqlite3-shm`
+while the server is running. Do not copy only the main database file while
+writes are active. Stop PocketMine before a simple filesystem backup, or use
+SQLite's online backup mechanism.
 
 To restore, stop the server, restore the database and any required companion
 files from a consistent backup, verify filesystem ownership/permissions, then
@@ -47,6 +49,9 @@ If account data may have been exposed:
 
 - SQLite is per-server and is not a distributed authentication backend.
 - The plugin has no operator command surface or web control panel.
+- Security audit rows are retained for 90 days by default; expired IP rate-limit
+  records are automatically removed. Review the configured retention period
+  against your server's privacy notice and operational needs.
 - Password recovery is not available because plaintext passwords are not
   stored. Operators must not attempt to recover passwords from hashes.
 - Bedrock CustomForm password fields are not truly masked.

@@ -8,7 +8,7 @@
 
 - **Product:** RealErfanLogin
 - **Author:** RealErfanPM
-- **Current version:** 4.2.0
+- **Current version:** 4.3.0 (release candidate)
 - **Runtime:** PocketMine-MP API 5 / PHP runtime supplied for PMMP 5
 - **Storage:** SQLite, local to one server instance
 - **Player interface:** Bedrock forms only; no plugin commands
@@ -49,6 +49,12 @@ third-party account service.
 - Automatic hash upgrade after successful authentication when the runtime
   reports that a stored hash needs rehashing.
 - Per-account failed-login threshold and lock duration.
+- Persistent per-IP login throttling with configurable attempt window and lock duration.
+- HMAC-SHA-256 IP identifiers; raw client IP addresses are not stored.
+- Security event audit trail for registration, successful/failed login, and password changes; no passwords or password hashes are logged.
+- Audit records are automatically retained for a configurable period (90 days by default, 1–365 days).
+- Expired IP rate-limit records are periodically cleaned up.
+- Successful login does not clear a shared IP's failure bucket, preventing one account from resetting abuse counters for every player behind the same NAT.
 - Legacy `users.yml` hash migration after successful login.
 - Player-specific state and language cache keyed by UUID.
 
@@ -102,6 +108,10 @@ max-login-attempts: 5
 login-lock-seconds: 300
 authentication-timeout-seconds: 120
 default-language: english
+ip-max-login-attempts: 12
+ip-login-window-seconds: 900
+ip-login-lock-seconds: 600
+audit-retention-days: 90
 ```
 
 | Setting | Default | Effective range / values | Description |
@@ -110,9 +120,16 @@ default-language: english
 | `login-lock-seconds` | `300` | 10–86400 | Duration of the account lock after the threshold is reached. |
 | `authentication-timeout-seconds` | `120` | 30–900 | Time allowed to authenticate after joining. |
 | `default-language` | `english` | `english` or `finglish` | Initial language assigned to new accounts. Existing accounts keep their saved preference. |
+| `ip-max-login-attempts` | `12` | 3–100 | Failed login verifications allowed from one IP hash within the window. |
+| `ip-login-window-seconds` | `900` | 30–86400 | Rolling counter window for IP-based throttling. |
+| `ip-login-lock-seconds` | `600` | 10–86400 | Temporary IP lock duration after reaching the threshold. |
+| `audit-retention-days` | `90` | 1–365 | How long security audit rows are retained before automatic deletion. |
 
 Values outside the documented bounds are clamped internally. Each player can
-change their language from the authenticated account menu.
+change their language from the authenticated account menu. A successful login
+does not reset a network-wide IP failure counter; players sharing a NAT may
+therefore share its rate-limit budget. Tune IP thresholds for the network size
+and expected concurrency.
 
 ## Player flow
 
@@ -162,9 +179,10 @@ existing accounts from matching.
 ## Security model and limitations
 
 Security controls include asynchronous password CPU work, password hashes
-rather than plaintext storage, prepared SQL statements, persistent login
-lockouts, UUID account keys, per-player session state, and gameplay restrictions
-before authentication.
+rather than plaintext storage, prepared SQL statements, persistent per-account
+and per-IP login lockouts, HMAC-protected IP identifiers, a credential-free
+audit trail, UUID account keys, per-player session state, and gameplay
+restrictions before authentication.
 
 Important limitations that server owners must understand:
 
@@ -195,9 +213,11 @@ The GitHub Actions workflow validates the product through multiple layers:
    inside the main plugin class.
 2. Deterministic multi-player integration scenarios in
    `tests/integration.php`, using simulated Player objects and SQLite.
-3. Form-only manifest validation and PHAR content verification.
-4. A real PocketMine-MP API 5 server boot with the built PHAR installed.
-5. Two independent `bedrock-protocol` clients that connect over RakNet/UDP,
+3. Security-store tests for HMAC privacy, IP throttling, shared-network counter
+   behavior, and automatic retention cleanup in `tests/security-store.php`.
+4. Form-only manifest validation and PHAR content verification.
+5. A real PocketMine-MP API 5 server boot with the built PHAR installed.
+6. Two independent `bedrock-protocol` clients that connect over RakNet/UDP,
    receive actual form request packets, submit registration/login/language
    responses, reconnect, and verify password isolation and per-player
    language persistence.

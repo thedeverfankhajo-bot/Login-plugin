@@ -1,4 +1,4 @@
-# RealErfanLogin 4.2.0
+# RealErfanLogin 4.3.0
 # Form-only authentication. No commands are registered.
 # Failed password checks before an account lock is applied (3-20).
 max-login-attempts: 5
@@ -8,3 +8,11 @@ login-lock-seconds: 300
 authentication-timeout-seconds: 120
 # Initial language for new accounts: english or finglish.
 default-language: english
+
+# Privacy-preserving per-IP login throttling (IP addresses are HMACed before storage).
+ip-max-login-attempts: 12
+ip-login-window-seconds: 900
+ip-login-lock-seconds: 600
+
+# Security audit retention in days (1-365); expired audit rows are purged automatically.
+audit-retention-days: 90
